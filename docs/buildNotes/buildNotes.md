@@ -131,6 +131,21 @@ Budget (AGENTS.md "Build notes"): at most 80 lines and 12 KB. Current invariants
 
 ---
 
+## 2026-12-03 (~09:08) - v0.2.417 serviceHorse - Drop stale syncFreeSubs comment - Claude Opus 5.5, low; Agent
+
+### Agent
+- Meta: Claude Opus 5.5; low; Agent; completed
+- Version: 0.2.417 serviceHorse
+- Fixed comment above `flow()` in `packages/opencode/src/agent/subagentFile.ts`: no longer names `syncFreeSubs.ps1`. Comment only; no behavior change.
+- Context: user removed the free Zen subagent feature from user config (scheduled task `oc syncFreeSubs`, `syncFreeSubs.ps1`, `agents/sub/free.md`, `/free`, `/syncFree`); see `C:\Users\Foster\buildNotes.md`. Hardcoded free models in `agent/agent.ts` (rename) and `session/titleGen.ts` (fallback) are unrelated and kept.
+- Verification: none needed for a comment; not built.
+
+### User
+Cleanup
+- Removed an outdated code comment that mentioned the deleted free-subagent sync script; no UI change.
+
+---
+
 ## 2026-11-25 (~05:40) - v0.2.416 flippyMega - OpenCode deals from @opencode posts - Claude Opus 5.5, Thinking; Implementation
 
 ### Agent

@@ -167,7 +167,7 @@ function entryIndent(parsed: ReturnType<typeof section>, start: number) {
   return first ? first.length - first.trimStart().length : parsed.indent + 2
 }
 
-// The one canonical line shape `syncFreeSubs.ps1` also reads: `{ low: on, high: manual }`.
+// The one canonical line shape: `{ low: on, high: manual }`.
 function flow(reasoning: Partial<Record<string, LevelState>>) {
   return `{ ${Object.entries(reasoning)
     .map(([level, state]) => `${level}: ${state}`)
