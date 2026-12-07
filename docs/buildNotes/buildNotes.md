@@ -131,6 +131,24 @@ Budget (AGENTS.md "Build notes"): at most 80 lines and 12 KB. Current invariants
 
 ---
 
+## 2026-12-07 (~15:34) - v0.2.420 rebeccaObv - Modular agentPush steps - Claude Opus 5.5, medium; Build
+
+### Agent
+- Meta: Claude Opus 5.5; medium; Build; completed
+- Version: 0.2.420
+- Added `.scripts/agentPush.json` (buildNotes path, subjectRules doc, version, tags, tests, wiki `../oc.wiki`). `agentPush.ps1` reads it: `-Context` prints `steps: buildNotes, tag, message, tests, push, wiki` and the wiki path; `-Tags`/`-SetTag` refuse when tags are off; the version check runs only when `version` is on; the build-notes diff uses the configured path.
+- Added checkpoint handling (harness core "Local commits"): unpushed commits all `checkpoint:` are folded with `git reset --soft @{u}` before prePush; any other unpushed commit is an `ACTION` in `-Context` and a refusal in push mode.
+- Moved the wiki push into the script (`pushWiki`: commit if dirty, `pull --rebase`, push). A rebase conflict stops with the unmerged files; `-Wiki` continues the rebase and finishes the push.
+- Updated `docs/dev/commitMessage.md` agentPush line. The harness `agent-push` skill was rewritten around the `steps:` line (no push.ps1 fallback).
+- Verification: real repo `-Context` prints the steps and wiki lines; `-Tags` prints 10. Scratch clones with local bare remotes (deleted): checkpoint NOTE, non-checkpoint ACTION; push mode folded a checkpoint (changes staged, nothing ahead) before prePush failed on the missing node_modules; `-Wiki` pushed a wiki change; a conflicting remote wiki edit stopped the push with `Home.md` unmerged, and after a hand merge `-Wiki` pushed with both edits kept. Not run: a full oc push ending in the wiki step (next real agent-push).
+
+### User
+Scripts
+- The agent push script now reads which steps this repo has from `.scripts/agentPush.json` and only shows those.
+- Agent checkpoint commits are folded into the next push, other unpushed commits stop it, and the script pushes the wiki itself.
+
+---
+
 ## 2026-12-07 (~14:47) - v0.2.419 overKarate - Clear error for a folder in plugin config - Claude Opus 5.5, medium; Build
 
 ### Agent

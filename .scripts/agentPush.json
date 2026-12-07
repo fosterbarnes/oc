@@ -1,0 +1,8 @@
+{
+  "buildNotes": "docs/buildNotes/buildNotes.md",
+  "subjectRules": "docs/dev/commitMessage.md",
+  "version": true,
+  "tags": true,
+  "tests": true,
+  "wiki": "../oc.wiki"
+}
