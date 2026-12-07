@@ -4,11 +4,9 @@ import os from "node:os"
 import path from "node:path"
 import {
   CODEX_CLI_INSTALL_HINT,
-  CURSOR_CLI_INSTALL_URL,
   lineSplitter,
   resetCliUpdateState,
   resolveCodexCli,
-  resolveCursorCli,
   runCliCommand,
   runVersionedCliUpdate,
   UPDATE_ARG,
@@ -30,20 +28,11 @@ function readOptional(file) {
   }
 }
 
-const mode = process.env.FAKE_CLI_MODE || readOptional(join(dir, "mode.txt")) || "cursor"
+const mode = process.env.FAKE_CLI_MODE || readOptional(join(dir, "mode.txt")) || "normal"
 
 if (arg === "--version") {
   if (mode === "fail-version" || mode === "recover-version") process.exit(1)
   console.log(readOptional(join(dir, "version.txt")) || "1.0.0")
-  process.exit(0)
-}
-if (arg === "about") {
-  if (mode === "other") {
-    console.log("About Some Agent")
-    process.exit(0)
-  }
-  if (mode === "no-about") process.exit(1)
-  console.log("About Cursor CLI")
   process.exit(0)
 }
 if (arg === "update") {
@@ -55,7 +44,7 @@ if (arg === "update") {
   const next = readOptional(join(dir, "next-version.txt"))
   if (next) writeFileSync(join(dir, "version.txt"), next)
   if (mode === "fail-version-after") writeFileSync(join(dir, "mode.txt"), "fail-version")
-  if (mode === "recover-version") writeFileSync(join(dir, "mode.txt"), "cursor")
+  if (mode === "recover-version") writeFileSync(join(dir, "mode.txt"), "normal")
   console.log("\\u001b[32mupdated\\u001b[0m")
   console.error("stderr note")
   process.exit(0)
@@ -95,7 +84,7 @@ function testEnv(dir: string) {
 
 test("runs the fixed update argument and strips ANSI from both streams", async () => {
   const dir = await tempDir("oc-cli-update-")
-  const executable = await writeLauncher(dir, "cursor-agent")
+  const executable = await writeLauncher(dir, "fake-cli")
   const result = await runCliCommand(executable, [UPDATE_ARG])
   expect(result.ok).toBe(true)
   expect(result.lastLine).toBe("stderr note")
@@ -110,117 +99,79 @@ test("runs the fixed update argument and strips ANSI from both streams", async (
   ).toBeGreaterThan(0)
 })
 
-test("prefers cursor-agent over agent on PATH", async () => {
-  const dir = await tempDir("oc-cli-resolve-")
-  await writeLauncher(dir, "cursor-agent")
-  const agentDir = path.join(dir, "other")
-  await mkdir(agentDir)
-  await writeFile(path.join(agentDir, "fake.js"), fakeScript)
-  if (process.platform === "win32") {
-    await writeFile(path.join(agentDir, "agent.cmd"), `@echo off\r\nbun "%~dp0fake.js" %*\r\nexit /b %ERRORLEVEL%\r\n`)
-  } else {
-    await writeFile(path.join(agentDir, "agent"), `#!/bin/sh\nexec bun "$(dirname "$0")/fake.js" "$@"\n`, {
-      mode: 0o755,
-    })
-  }
-  const env = { ...process.env, PATH: `${dir}${path.delimiter}${agentDir}`, Path: `${dir}${path.delimiter}${agentDir}` }
-  const resolved = await resolveCursorCli(env)
-  expect("executable" in resolved).toBe(true)
-  if ("executable" in resolved) {
-    expect(path.parse(resolved.executable).name.toLowerCase()).toBe("cursor-agent")
-  }
-})
-
-test("reports a missing Cursor CLI with the install URL", async () => {
-  const dir = await tempDir("oc-cli-missing-")
-  const resolved = await resolveCursorCli(testEnv(dir))
-  expect(resolved).toEqual({
-    error: `Cursor CLI not found. Install it from ${CURSOR_CLI_INSTALL_URL}`,
-    notInstalled: true,
-  })
-})
-
-test("rejects an unrelated agent on PATH", async () => {
-  const dir = await tempDir("oc-cli-agent-")
-  await writeLauncher(dir, "agent")
-  await writeFile(path.join(dir, "mode.txt"), "other")
-  const resolved = await resolveCursorCli(testEnv(dir))
-  expect(resolved).toEqual({ error: "PATH agent is not the Cursor CLI" })
-})
-
 test("runs an updater whose path contains spaces", async () => {
   const parent = await tempDir("oc-cli-space-")
   const dir = path.join(parent, "cli update dir")
   await mkdir(dir)
-  const executable = await writeLauncher(dir, "cursor-agent")
+  const executable = await writeLauncher(dir, "fake-cli")
   const result = await runCliCommand(executable, [UPDATE_ARG])
   expect(result.ok).toBe(true)
   expect(result.output).toContain("updated")
 })
 
-test("reports a changed version after a successful Cursor update", async () => {
+test("reports a changed version after a successful update", async () => {
   const dir = await tempDir("oc-cli-changed-")
-  const executable = await writeLauncher(dir, "cursor-agent")
+  const executable = await writeLauncher(dir, "fake-cli")
   await writeFile(path.join(dir, "version.txt"), "1.0.0")
   await writeFile(path.join(dir, "next-version.txt"), "2.0.0")
-  const result = await runVersionedCliUpdate("Cursor CLI", executable)
+  const result = await runVersionedCliUpdate("Fake CLI", executable)
   expect(result).toEqual({
     ok: true,
     alreadyRunning: false,
-    message: "Updated Cursor CLI 1.0.0 -> 2.0.0",
+    message: "Updated Fake CLI 1.0.0 -> 2.0.0",
     versions: "1.0.0 -> 2.0.0",
   })
 })
 
-test("reports when the Cursor version is unchanged", async () => {
+test("reports when the version is unchanged", async () => {
   const dir = await tempDir("oc-cli-same-")
-  const executable = await writeLauncher(dir, "cursor-agent")
+  const executable = await writeLauncher(dir, "fake-cli")
   await writeFile(path.join(dir, "version.txt"), "1.0.0")
-  const result = await runVersionedCliUpdate("Cursor CLI", executable)
+  const result = await runVersionedCliUpdate("Fake CLI", executable)
   expect(result).toEqual({
     ok: true,
     alreadyRunning: false,
-    message: "Cursor CLI is up to date (1.0.0)",
+    message: "Fake CLI is up to date (1.0.0)",
   })
 })
 
 test("reports updater failure from the captured last line", async () => {
   const dir = await tempDir("oc-cli-fail-")
-  const executable = await writeLauncher(dir, "cursor-agent")
+  const executable = await writeLauncher(dir, "fake-cli")
   await writeFile(path.join(dir, "mode.txt"), "fail-update")
-  const result = await runVersionedCliUpdate("Cursor CLI", executable)
+  const result = await runVersionedCliUpdate("Fake CLI", executable)
   expect(result.ok).toBe(false)
-  expect(result.message).toBe("Failed to update Cursor CLI: update failed")
+  expect(result.message).toBe("Failed to update Fake CLI: update failed")
 })
 
 test("reports success when the post-update version probe fails", async () => {
   const dir = await tempDir("oc-cli-verify-")
-  const executable = await writeLauncher(dir, "cursor-agent")
+  const executable = await writeLauncher(dir, "fake-cli")
   await writeFile(path.join(dir, "mode.txt"), "fail-version-after")
-  const result = await runVersionedCliUpdate("Cursor CLI", executable)
+  const result = await runVersionedCliUpdate("Fake CLI", executable)
   expect(result).toEqual({
     ok: true,
     alreadyRunning: false,
-    message: "Cursor CLI update completed; version could not be read",
+    message: "Fake CLI update completed; version could not be read",
   })
 })
 
 test("does not claim unchanged when the pre-update version probe failed", async () => {
   const dir = await tempDir("oc-cli-before-")
-  const executable = await writeLauncher(dir, "cursor-agent")
+  const executable = await writeLauncher(dir, "fake-cli")
   await writeFile(path.join(dir, "mode.txt"), "recover-version")
   await writeFile(path.join(dir, "version.txt"), "2.0.0")
-  const result = await runVersionedCliUpdate("Cursor CLI", executable)
+  const result = await runVersionedCliUpdate("Fake CLI", executable)
   expect(result).toEqual({
     ok: true,
     alreadyRunning: false,
-    message: "Cursor CLI update completed; previous version could not be read (now 2.0.0)",
+    message: "Fake CLI update completed; previous version could not be read (now 2.0.0)",
   })
 })
 
 test("kills an updater that runs past the timeout", async () => {
   const dir = await tempDir("oc-cli-timeout-")
-  const executable = await writeLauncher(dir, "cursor-agent")
+  const executable = await writeLauncher(dir, "fake-cli")
   await writeFile(path.join(dir, "mode.txt"), "slow")
   const started = Date.now()
   const result = await runCliCommand(executable, [UPDATE_ARG], 200)
@@ -231,12 +182,12 @@ test("kills an updater that runs past the timeout", async () => {
 
 test("second activation of the same executable reports already running", async () => {
   const dir = await tempDir("oc-cli-dup-")
-  const executable = await writeLauncher(dir, "cursor-agent")
+  const executable = await writeLauncher(dir, "fake-cli")
   await writeFile(path.join(dir, "mode.txt"), "slow")
-  const first = runVersionedCliUpdate("Cursor CLI", executable)
-  const second = await runVersionedCliUpdate("Cursor CLI", executable)
+  const first = runVersionedCliUpdate("Fake CLI", executable)
+  const second = await runVersionedCliUpdate("Fake CLI", executable)
   expect(second.alreadyRunning).toBe(true)
-  expect(second.message).toBe("Cursor CLI update already running")
+  expect(second.message).toBe("Fake CLI update already running")
   const done = await first
   expect(done.alreadyRunning).toBe(false)
   expect(done.ok).toBe(true)

@@ -67,6 +67,7 @@ function normalizeLoadedConfig(data: unknown) {
 function isFoldedPlugin(spec: ConfigPluginV1.Spec): boolean {
   const value = ConfigPlugin.pluginSpecifier(spec).replaceAll("\\", "/").toLowerCase()
   return (
+    // Cursor support was removed; these stay so old configs never load the third-party Cursor plugin.
     value.includes("cursor-opencode-provider@0.6.2") ||
     value.includes("opencursor/opencode-plugin.ts") ||
     // Claude Code is built in now; a leftover plugin entry would register its hooks twice.

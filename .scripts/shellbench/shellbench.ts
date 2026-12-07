@@ -1,4 +1,4 @@
-// Times the same oc workloads on pwsh and on the stock macOS shell. Plan: docs/dev/shellBenchPlan.md.
+// Times the same oc workloads on pwsh and on the stock macOS shell. Report: docs/dev/shellBenchReport.md.
 // bun .scripts/shellbench/shellbench.ts <spawn|agent> [-n 10] [--warmup 2] [--no-pwsh]
 import fs from "node:fs"
 import os from "node:os"

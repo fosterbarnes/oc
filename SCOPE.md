@@ -39,7 +39,7 @@ loop; the OpenCode 2 execution engine itself is not brought back.
 | Option to turn off the background server | v0.2.174 | The resident server is part of oc. Native `opencode.exe` already runs without it. |
 | OpenCode 2 workspace, sandbox, and environment drivers | v0.2.174 | Part of the OpenCode 2 execution engine. |
 | `/goal` autonomous goal command | v0.2.174 | Upstream dropped it. |
-| Desktop app updates on macOS (Claude, Cursor, ChatGPT Desktop) | v0.2.332 | macOS apps update themselves. The palette hides these entries on macOS. PowerShell (v0.2.338), WezTerm nightly, and CLI updates (Claude Code, Cursor, Codex) work on both. |
+| Desktop app updates on macOS (Claude, ChatGPT Desktop) | v0.2.332 | macOS apps update themselves. The palette hides these entries on macOS. PowerShell (v0.2.338), WezTerm nightly, and CLI updates (Claude Code, Codex) work on both. |
 | Everything Search on macOS | v0.2.332 | Windows-only tool. The sidebar root search returns nothing on macOS. |
 
 ## Planned for later
@@ -77,7 +77,7 @@ loop; the OpenCode 2 execution engine itself is not brought back.
 
 | Item | Retired | Replaced by |
 |---|---|---|
-| ChatGPT Web and Claude Web browser providers (Agentify runtime) | v0.2.141 | Claude Code and Cursor providers |
+| ChatGPT Web and Claude Web browser providers (Agentify runtime) | v0.2.141 | Claude Code provider (and the Cursor provider, since retired) |
 | Single-window mode (`oc single`, `--single`, `--portable`, `mode`) | v0.2.157 | Native `opencode` binary |
 | Work copies (`/work`, `/done`) | v0.2.171 | To be redesigned (Planned for later) |
 | Manual session-handoff palette command | v0.2.215 | Automatic Context limit handoffs remain available. |
@@ -95,10 +95,11 @@ loop; the OpenCode 2 execution engine itself is not brought back.
 | Windows `opencode-process-tree.exe` supervisor | before v0.1.1 | Direct spawn |
 | Intermediate clack "type to filter" project list | v0.1.4 | Real TUI picker |
 | Cursor native plan-mode bridge | before v0.2.141 | Stock Plan agent |
+| Cursor support: Cursor provider (cursor.com models, browser sign-in, API key), `cursor-runtime` Node relay, Cursor sidebar usage rows, Cursor desktop and CLI update checks, setup companion Cursor rows, `/killall` stopping Cursor | v0.2.419 (2026-12-07) | Nothing; removed by decision. Claude Code and stock API providers remain. Configs that still list the `cursor-opencode-provider` or `opencursor` plugins still load, with those entries skipped. |
 | Native `ocdebug.exe` flavor and isolated debug profile | v0.2.181 | `/revive-single` native test builds sharing production data |
 | OpenTUI raw-mode resume patch | v0.1.4 | Stock OpenTUI resume |
 | bgShell plugin (`bgRun`, `bgStatus`, `bgKill` sibling plugin) | v0.2.177 | Built-in background shell: `bash` with `background: true`. Migration: `bgRun` becomes `bash` with `background: true`; `bgStatus` and `bgKill` keep their names. |
 | `/bgRun` palette toggle and `bgRun` permission | v0.2.364 | Normal `bash` permission for background runs |
 | Plugin `permission.ask` hook decisions (v0.2.269) | v0.2.373 | Not called, same as upstream 1.x: a hook waiting on the user hid the prompt. Plugins handle the `permission.asked` event and answer through `POST /session/:sessionID/permissions/:permissionID`. |
 | `~/.config/openSidebar` folder and project `.config/openSidebar.json` override | v0.2.364 | `~/.config/opencode/sidebar.json` and per-project state (one-time copy, old files left in place) |
-| Usage menu (sidebar `Usage:` click, palette **Show usage**), usage calendar, used/remaining toggle | v0.2.406 | Sidebar Usage rows only; `usageLayout`, `usageSpacing`, and `usageSubscriptions` (provider plan overrides) in `sidebar.json`; Cursor `sign in` click for the cookie prompt |
+| Usage menu (sidebar `Usage:` click, palette **Show usage**), usage calendar, used/remaining toggle | v0.2.406 | Sidebar Usage rows only; `usageLayout`, `usageSpacing`, and `usageSubscriptions` (provider plan overrides) in `sidebar.json` |

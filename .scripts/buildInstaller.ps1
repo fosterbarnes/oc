@@ -37,7 +37,7 @@ if ($innoKey) {
 
 $ocBin = "$distFolder\opencode-windows-x64\bin"
 $nativeBin = "$distFolder\opencode-native-windows-x64\bin"
-foreach ($required in @("$ocBin\oc.exe", "$ocBin\cursor-runtime", "$nativeBin\opencode.exe")) {
+foreach ($required in @("$ocBin\oc.exe", "$nativeBin\opencode.exe")) {
     if (-not (Test-Path -LiteralPath $required)) { throw "Missing $required. Run .scripts\build.ps1 -Release first." }
 }
 requireReleaseBuild

@@ -1,4 +1,4 @@
-export const USAGE_PROVIDER_IDS = ["openai", "cursor", "opencode-go", "openrouter", "claude-code"] as const
+export const USAGE_PROVIDER_IDS = ["openai", "opencode-go", "openrouter", "claude-code"] as const
 export type UsageProviderId = (typeof USAGE_PROVIDER_IDS)[number]
 
 // Extra Claude Code accounts are separate providers named "claude-code-<account>".
@@ -9,19 +9,17 @@ export function usageProviderForModel(providerID: string): UsageProviderId | und
 
 export const USAGE_PROVIDER_OPTIONS: { id: UsageProviderId; title: string }[] = [
   { id: "openai", title: "Codex / OpenAI" },
-  { id: "cursor", title: "Cursor" },
   { id: "opencode-go", title: "OpenCode Go" },
   { id: "openrouter", title: "OpenRouter" },
   { id: "claude-code", title: "Claude Code" },
 ]
 
 // Providers with a paid plan line in the sidebar, each with its billing page.
-export const USAGE_PLAN_PROVIDERS = ["openai", "claude-code", "cursor"] as const
+export const USAGE_PLAN_PROVIDERS = ["openai", "claude-code"] as const
 export type UsagePlanProvider = (typeof USAGE_PLAN_PROVIDERS)[number]
 export const USAGE_BILLING_URLS: Record<UsagePlanProvider, string> = {
   openai: "https://chatgpt.com/#settings/Subscription",
   "claude-code": "https://claude.ai/settings/billing",
-  cursor: "https://cursor.com/dashboard?tab=billing",
 }
 
 export function isUsageProviderId(value: string): value is UsageProviderId {

@@ -1,7 +1,7 @@
 # shellbench report: pwsh vs the stock macOS shell
 
 2026-11-11, oc v0.2.361, MacBook M1 Pro, macOS 15.8.3, pwsh 7.6.9, zsh 5.9, Bun 1.4.2.
-Plan: `docs/dev/shellBenchPlan.md`. Harness and raw notes: `.scripts/shellbench/` (`README.md`,
+Plan: git history (`docs/dev/shellBenchPlan.md`). Harness and raw notes: `.scripts/shellbench/` (`README.md`,
 `ANALYSIS.md`; per-run reports `shellbench-*` are gitignored).
 
 ## Summary

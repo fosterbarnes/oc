@@ -1,7 +1,7 @@
 # shellbench
 
-Bun harness that times the same oc workloads on pwsh and on the stock macOS shell. Plan and
-decisions: `docs/dev/shellBenchPlan.md`. Findings: `ANALYSIS.md`.
+Bun harness that times the same oc workloads on pwsh and on the stock macOS shell. Report and
+decisions: `docs/dev/shellBenchReport.md`. Findings: `ANALYSIS.md`.
 
 ```
 bun .scripts/shellbench/shellbench.ts <spawn|agent|bump|test|clone> [-n 10] [--warmup 2] [--no-pwsh]

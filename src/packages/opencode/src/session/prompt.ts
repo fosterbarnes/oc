@@ -9,7 +9,6 @@ import { SessionID, MessageID, PartID } from "./schema"
 import { claudeSteerSinks, isClaudeCodeProvider, STEERED_METADATA_KEY } from "@/provider/claude-code/shared"
 import { CLAUDE_AGENT_PROVIDER_ID } from "@/provider/claude-agent/id"
 import { ClaudeAgentStorage } from "@/provider/claude-agent/storage"
-import { CURSOR_PROVIDER_ID } from "@/provider/cursor/shared"
 import { ProviderError } from "@/provider/error"
 import { EffectBridge } from "@/effect/bridge"
 import { MessageV2 } from "./message-v2"
@@ -1581,12 +1580,11 @@ const layer = Layer.effect(
                 continue
               }
             }
-            // A reply cut off at the output limit continues, up to twice. Claude Code and Cursor run their own turns.
+            // A reply cut off at the output limit continues, up to twice. Claude Code runs its own turns.
             if (
               lastAssistant.finish === "length" &&
               !lastAssistant.error &&
               !isClaudeCodeProvider(lastAssistant.providerID) &&
-              lastAssistant.providerID !== CURSOR_PROVIDER_ID &&
               !(yield* pendingBeforeExit(lastUser.id))
             ) {
               if (outputLimitStreak(msgs) < OUTPUT_LIMIT_CONTINUE_MAX) {
@@ -1811,7 +1809,6 @@ const layer = Layer.effect(
               tools,
               model,
               toolChoice: format.type === "json_schema" ? "required" : undefined,
-              compactionBoundary: msgs.find((m) => m.info.role === "assistant" && m.info.summary)?.info.id,
               forkSourceID,
             })
 

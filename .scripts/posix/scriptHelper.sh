@@ -1,5 +1,5 @@
 # POSIX port of the parts of ../scriptHelper.ps1 that bumpVersion needs, for the shellbench A/B
-# (docs/dev/shellBenchPlan.md, Test 2). Sourced by .scripts/posix/*.sh; paths come from the calling
+# (docs/dev/shellBenchReport.md). Sourced by .scripts/posix/*.sh; paths come from the calling
 # script's own location ($0). Stock macOS tools only: jq ships with macOS 15.
 
 # C locale: [a-z] ranges and tolower/toupper stay ASCII, as in the ps1 regexes.

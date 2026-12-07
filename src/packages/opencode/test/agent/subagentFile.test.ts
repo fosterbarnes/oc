@@ -27,7 +27,7 @@ it("upsert inserts entry at end of agents map", async () => {
   const file = path.join(os.tmpdir(), `sub-${Date.now()}.md`)
   try {
     seed(file)
-    await SubagentFile.upsert({ name: "beta", model: "cursor/b", description: "Beta." }, file)
+    await SubagentFile.upsert({ name: "beta", model: "openrouter/b", description: "Beta." }, file)
     const text = await Bun.file(file).text()
     expect(text).toContain("  beta:")
     expect(text).toContain("  # keep me")
@@ -183,7 +183,10 @@ it("remove deletes entry block", async () => {
   const file = path.join(os.tmpdir(), `sub-${Date.now()}.md`)
   try {
     seed(file)
-    await SubagentFile.upsert({ name: "beta", model: "cursor/b", reasoning: { low: "on" }, description: "Beta." }, file)
+    await SubagentFile.upsert(
+      { name: "beta", model: "openrouter/b", reasoning: { low: "on" }, description: "Beta." },
+      file,
+    )
     await SubagentFile.remove("beta", file)
     const text = await Bun.file(file).text()
     expect(text).not.toContain("  beta:")

@@ -2,22 +2,12 @@ import { PermissionV1 } from "@opencode-ai/core/v1/permission"
 import { Wildcard } from "@opencode-ai/core/util/wildcard"
 import type { Agent } from "./agent"
 
-// Cursor's read-only subagents (SubagentArgs.readonly). The Cursor provider marks the tool call by id,
-// so no tool argument can set or clear it. The task tool puts the marker rule in the child's session
-// snapshot; every turn of that session (session/prompt.ts) then appends `readonlySubagentRules` last.
+// Read-only subagents: an agent entry with `readonly: true`. No tool argument can set or clear it.
+// The task tool puts the marker rule in the child's session snapshot; every turn of that session
+// (session/prompt.ts) then appends `readonlySubagentRules` last.
 const READONLY_MARKER = "oc_readonly_subagent"
 export const READONLY_MARKER_RULE: PermissionV1.Rule = { permission: READONLY_MARKER, pattern: "*", action: "deny" }
 const READONLY_TOOLS = ["read", "grep", "glob", "list", "websearch", "webfetch", "external_directory"]
-const _readonlyCalls = new Set<string>()
-
-export function markReadonlySubagentCall(callID: string) {
-  _readonlyCalls.add(callID)
-}
-
-/** True once for a call the Cursor provider marked read-only. */
-export function takeReadonlySubagentCall(callID: string | undefined) {
-  return callID !== undefined && _readonlyCalls.delete(callID)
-}
 
 export function isReadonlySubagent(permission: PermissionV1.Ruleset | undefined) {
   return permission?.some((rule) => rule.permission === READONLY_MARKER) ?? false

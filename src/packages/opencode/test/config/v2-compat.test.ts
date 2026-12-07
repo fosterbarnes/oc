@@ -72,13 +72,13 @@ describe("ConfigV2Compat.lower", () => {
       compaction: {
         limit: {
           tokens: 200000,
-          providers: { "claude-code": { tokens: 150000, action: "handoff" }, cursor: { action: "off" } },
+          providers: { "claude-code": { tokens: 150000, action: "handoff" }, openrouter: { action: "off" } },
         },
       },
     })
     expect(config.compaction?.limit).toEqual({
       tokens: 200000,
-      providers: { "claude-code": { tokens: 150000, action: "handoff" }, cursor: { action: "off" } },
+      providers: { "claude-code": { tokens: 150000, action: "handoff" }, openrouter: { action: "off" } },
     })
   })
 

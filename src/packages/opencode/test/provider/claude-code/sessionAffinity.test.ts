@@ -9,7 +9,7 @@ import {
 } from "@/provider/claude-code/callOptions"
 
 // Host -> provider round trip: what request.ts writes is what the language model reads.
-function prepare(input: { providerID: string; agent: string; prompt?: string; compactionBoundary?: string }) {
+function prepare(input: { providerID: string; agent: string; prompt?: string }) {
   const model = {
     id: `${input.providerID}/claude-opus-5-5`,
     providerID: input.providerID,
@@ -44,7 +44,6 @@ function prepare(input: { providerID: string; agent: string; prompt?: string; co
       } as never,
       flags: { outputTokenMax: 32_000, client: "test" } as never,
       isWorkflow: false,
-      compactionBoundary: input.compactionBoundary,
     }),
   ).then((prepared) => ProviderTransform.providerOptions(model as never, prepared.params.options))
 }
@@ -70,12 +69,7 @@ describe("claude-code host call options", () => {
   })
 
   test("other providers get no claude-code options", async () => {
-    const options = await prepare({
-      providerID: "openai-compatible",
-      agent: "build",
-      prompt: "AGENT PROMPT",
-      compactionBoundary: "msg_summary",
-    })
+    const options = await prepare({ providerID: "openai-compatible", agent: "build", prompt: "AGENT PROMPT" })
     expect(JSON.stringify(options)).not.toContain("opencode")
   })
 

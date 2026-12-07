@@ -16,7 +16,6 @@ $installOc = -not $Native
 $installNative = -not $Oc
 $ocBinary = $ocDistBinary
 $nativeBinary = $nativeDistBinary
-$cursorRuntime = Join-Path (Split-Path -Parent $ocDistBinary) 'cursor-runtime'
 Write-Host "Installing to $installDir"
 if (-not $NoBuild) {
     $buildArgs = @()
@@ -31,9 +30,6 @@ if ($installOc) { $required += $ocBinary }
 if ($installNative) { $required += $nativeBinary }
 foreach ($file in $required) {
     if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Built binary not found: $file. Run build.ps1 first." }
-}
-if ($installOc -and !(Test-Path -LiteralPath $cursorRuntime -PathType Container)) {
-    throw "Packaged Cursor runtime not found: $cursorRuntime. Run build.ps1 first."
 }
 
 # Stop only oc/opencode processes running from the install folder, after the build and artifact checks
@@ -61,6 +57,8 @@ $ocDestination = Join-Path $installDir "oc$exeSuffix"
 $occLink = Join-Path $installDir "occ$exeSuffix"
 $nativeDestination = Join-Path $installDir "opencode$exeSuffix"
 $obsoleteAliases = @('ocbug.exe', 'oc-debug.exe')
+# Older installs put the removed Cursor relay here.
+$obsoleteFolders = @('cursor-runtime')
 
 # Remove a name before writing it: copying onto a hard link also rewrites the file's other names
 # (installs before the native split linked oc.exe and occ.exe to opencode.exe). On macOS the new
@@ -100,13 +98,6 @@ foreach ($target in $backupTargets) {
         $backedUp += $target
     }
 }
-# cursor-runtime is a folder: Copy-Item -Recurse onto an existing one merges, so back it up, remove it before the copy, restore it on failure.
-$installedRuntime = Join-Path $installDir 'cursor-runtime'
-$backedUpRuntime = $installOc -and (Test-Path -LiteralPath $installedRuntime -PathType Container)
-if ($backedUpRuntime) {
-    if (-not (Test-Path -LiteralPath $backupDir)) { New-Item -ItemType Directory -Path $backupDir -Force | Out-Null }
-    Copy-Item -LiteralPath $installedRuntime -Destination (Join-Path $backupDir 'cursor-runtime') -Recurse
-}
 foreach ($old in @(Get-ChildItem -LiteralPath $installDir -Directory -Filter 'backup-*' | Sort-Object Name -Descending | Select-Object -Skip 3)) {
     Remove-Item -LiteralPath $old.FullName -Recurse -Force
 }
@@ -116,13 +107,14 @@ try {
         $aliasPath = Join-Path $installDir $alias
         if (Test-Path -LiteralPath $aliasPath) { Remove-Item -LiteralPath $aliasPath -Force }
     }
+    foreach ($folder in $obsoleteFolders) {
+        $folderPath = Join-Path $installDir $folder
+        if (Test-Path -LiteralPath $folderPath) { Remove-Item -LiteralPath $folderPath -Recurse -Force }
+    }
     if ($installOc) {
         if (Test-Path -LiteralPath $occLink) { Remove-Item -LiteralPath $occLink -Force }
         if (Test-Path -LiteralPath $occLink -PathType Leaf) { throw "Could not remove $occLink before install." }
         replaceFile $ocBinary $ocDestination
-        if (Test-Path -LiteralPath $installedRuntime) { Remove-Item -LiteralPath $installedRuntime -Recurse -Force }
-        if (Test-Path -LiteralPath $installedRuntime) { throw "Could not remove $installedRuntime before install." }
-        Copy-Item -LiteralPath $cursorRuntime -Destination $installDir -Recurse -Force
         New-Item -ItemType HardLink -Path $occLink -Target $ocDestination -Force | Out-Null
         # Verify link identity (same file, not byte equality): fsutil on Windows, inode on macOS.
         if ($IsWindows) {
@@ -146,10 +138,6 @@ try {
     foreach ($target in $backedUp) {
         $saved = Join-Path $backupDir ([IO.Path]::GetFileName($target))
         if (Test-Path -LiteralPath $saved -PathType Leaf) { Copy-Item -LiteralPath $saved -Destination $target -Force }
-    }
-    if ($backedUpRuntime) {
-        if (Test-Path -LiteralPath $installedRuntime) { Remove-Item -LiteralPath $installedRuntime -Recurse -Force }
-        Copy-Item -LiteralPath (Join-Path $backupDir 'cursor-runtime') -Destination $installDir -Recurse -Force
     }
     if ($backedUp -contains $occLink) {
         if (Test-Path -LiteralPath $occLink) { Remove-Item -LiteralPath $occLink -Force }

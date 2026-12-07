@@ -20,11 +20,11 @@ Project automation lives in `.scripts/`. Scripts target PowerShell 7 and fail on
 | `.scripts/claudeRealFlow.ps1` | Runs the Claude provider flow against the real model, spending Claude plan usage (default steps 0-8 about $0.20-1.00, `-Step7` about $0.05-0.15, `-CheckOnly` one Haiku reply). It always asks for a typed `yes` first, so agents never run it unasked. `-Model` and `-SwitchModel` pick the flow and step 7 models. `-NewToken` ignores the saved copy, `-Forget` deletes it. |
 | `.scripts/nativeTest.ps1` | Runs a dist native `opencode` in its own WezTerm window on the real profile, beside a running oc (`/agentTest`, see `docs/dev/agentTest.md`). `-Start [-Build] [-Project <dir>] [-Exe <path>]`, `-Screen` prints the pane text, `-Stop` closes it and restores the shared state files it copied. One run at a time. |
 | `.scripts/shareClaudeProjects.ps1` | One-time move to shared Claude Code transcripts: merges each `~/.claudeN` folder's `projects` and `tasks` into `~/.claude` and links them back. Dry run by default; `-Apply` moves files. Never overwrites. |
-| `.scripts/install.ps1` | User-only build-and-install of `oc` (+ `occ` hard link) and native `opencode`. `-Oc` or `-Native` installs one flavor. `-NoBuild`/`-nb`/`-b` installs existing artifacts. `-SkipBunInstall` skips `bun install` during the compile while still copying to `$installDir`: the PATH folder holding `oc` + `occ` (the install `oc` launches, wherever setup or an older install put it), else `%LOCALAPPDATA%\Programs\oc` on Windows (setup default) or `~/.local/bin` on macOS. Before replacing binaries it copies the current install to a timestamped `backup-*` folder next to them (newest 3 kept) and restores from it on failure. On macOS it re-signs a copied binary ad hoc when `codesign --verify` fails (build.ts already signs with `oc local signing` when that identity exists; `docs/dev/macos.md`) and prints the PATH line for your shell profile instead of editing PATH. It stops only `oc`/`occ`/`opencode` processes running from `$installDir`, and only after the build and artifact checks pass; it also backs up and replaces the whole `cursor-runtime` folder (restored on failure). It must not run from an agent. |
+| `.scripts/install.ps1` | User-only build-and-install of `oc` (+ `occ` hard link) and native `opencode`. `-Oc` or `-Native` installs one flavor. `-NoBuild`/`-nb`/`-b` installs existing artifacts. `-SkipBunInstall` skips `bun install` during the compile while still copying to `$installDir`: the PATH folder holding `oc` + `occ` (the install `oc` launches, wherever setup or an older install put it), else `%LOCALAPPDATA%\Programs\oc` on Windows (setup default) or `~/.local/bin` on macOS. Before replacing binaries it copies the current install to a timestamped `backup-*` folder next to them (newest 3 kept) and restores from it on failure. On macOS it re-signs a copied binary ad hoc when `codesign --verify` fails (build.ts already signs with `oc local signing` when that identity exists; `docs/dev/macos.md`) and prints the PATH line for your shell profile instead of editing PATH. It stops only `oc`/`occ`/`opencode` processes running from `$installDir`, and only after the build and artifact checks pass. It must not run from an agent. |
 | `.install.ps1` (repo root) | Shortcut for `install.ps1`: runs `install.ps1 -NoBuild` by default; `-Build`/`-b` builds first; passes `-Oc`/`-Native`. Agents never run it. |
 | `.scripts/.run.ps1` | `bun dev` run under `runLoop`. No arguments opens `oc launch` (resident); `-Native`/`-n` runs the native flavor (`OC_FLAVOR=native`). Extra arguments go to OpenCode. |
 | `.scripts/.runCompanion.ps1` | Builds and opens the `ocSetup` companion in dev mode under `runLoop`. `-Fake [-FailId <id>,...]` fakes detection and installs, `-OcExe <path>` uses a built `oc` as the engine, `-Watch` runs `dotnet watch`. |
-| `.scripts/posix/bumpVersion.sh`, `posix/test.sh`, `posix/scriptHelper.sh` | POSIX shell ports of `bumpVersion.ps1` (`--reroll-tag`) and the single-package path of `test.ps1` (`-Package`, `-File`, `-Name`, `-DryRun`) for the shellbench comparison (`docs/dev/shellBenchPlan.md`). The `.ps1` scripts stay the source of truth. |
+| `.scripts/posix/bumpVersion.sh`, `posix/test.sh`, `posix/scriptHelper.sh` | POSIX shell ports of `bumpVersion.ps1` (`--reroll-tag`) and the single-package path of `test.ps1` (`-Package`, `-File`, `-Name`, `-DryRun`) for the shellbench comparison (`docs/dev/shellBenchReport.md`). The `.ps1` scripts stay the source of truth. |
 | `.scripts/shellbench/` | Bun harness timing the same oc workloads on pwsh and the stock macOS shell: `bun .scripts/shellbench/shellbench.ts <spawn\|agent\|bump\|test\|clone> [-n 10] [--warmup 2] [--no-pwsh]` or `model [--read]`. See its `README.md`. |
 | `.scripts/grepbench/` | Standalone Go harness comparing OpenCode's ripgrep grep arguments against `ug`, `ugrep`, `ugrep-indexer`, and `tgrep`: `go run . -repo <oc checkout> -n 1`. See its `README.md`. |
 | `.scripts/tests/*.tests.ps1` | Script checks: `testRunner` (`test.ps1`), `commitSubject` (`agentPush.ps1` line 1 rule), `installDir` (`$installDir` lookup), `buildNotesChanged` (`push.ps1` message detection). |
@@ -58,9 +58,8 @@ backing up, or copying files.
 
 ## Local tests and checks
 
-Cloud workflows are removed. Run checks manually with PowerShell 7; Bun, Node 24+
-(provider tests), Git (generation checks), and workspace dependencies must already
-be installed. The runner does not install or upgrade tools.
+Cloud workflows are removed. Run checks manually with PowerShell 7; Bun, Git
+(generation checks), and workspace dependencies must already be installed. The runner does not install or upgrade tools.
 
 ```powershell
 .\.scripts\test.ps1 -List
@@ -68,7 +67,7 @@ be installed. The runner does not install or upgrade tools.
 .\.scripts\test.ps1 -Package schema -File test/event.test.ts
 .\.scripts\test.ps1 -Package schema -File test/event.test.ts -Name 'definition is pure'
 .\.scripts\test.ps1 -Package core,schema
-.\.scripts\test.ps1 -Category unit,providers
+.\.scripts\test.ps1 -Category unit,typecheck
 .\.scripts\test.ps1 -Category httpapi
 .\.scripts\test.ps1 -Category typecheck
 .\.scripts\test.ps1 -Category generated
@@ -83,7 +82,6 @@ No arguments or `-Help` prints usage. `-File` is relative to the selected packag
 | Category | Checks |
 |----------|--------|
 | `unit` | The 13 local unit packages (`test.ps1 -List`), using `bun test --timeout 30000 --only-failures`. |
-| `providers` | Node tests in `cursor-runtime`. |
 | `httpapi` | Existing coverage, authentication, and Effect exerciser gates in `opencode`. |
 | `typecheck` | Workspace Turbo typecheck, with `--continue=always`. |
 | `generated` | Regenerate client, legacy SDK, and OpenAPI; check tracked and untracked outputs. |

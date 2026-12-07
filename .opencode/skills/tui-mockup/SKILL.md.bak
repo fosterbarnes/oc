@@ -1,0 +1,56 @@
+---
+name: tui-mockup
+description: Mock up a planned oc TUI change as a self-contained HTML page and open it for the user before implementing - layout, colors, new panels, dialogs, sidebar rows, theme values. Use when planning or proposing a visible TUI change, when the user asks to see, preview, compare, or play with options, or when a choice between visual variants needs the user's pick.
+---
+
+# oc TUI mockups
+
+A browser page that looks like the oc TUI, shows the options side by side, and lets the user tune
+continuous values (colors, widths) and copy the result. The user picks before anyone writes TUI code.
+
+## When
+
+- Visible TUI change with a real design choice, during `/spit`, `/think`, planning, or on request.
+- Not for logic, data, keybindings, or one-word copy changes.
+
+## Build it
+
+1. Ground it in the real code. Read the `.tsx` being changed and the active theme JSON
+   (`src/packages/tui/src/theme/assets/drac.json` in the oc repo unless the user runs another
+   theme; resolve `defs` references to hex). Use the real strings, glyphs, row order, and theme role
+   names. No colors outside the theme or the `base/theme` skill tokens.
+2. Copy `template.html` (this folder) to
+   `C:\Users\Foster\.config\opencode\plans\mockups\<planName>.html`. One self-contained file: inline
+   CSS and JS, no network, no dependencies. Link it from the plan `.md`.
+3. Edit the template per its header comment:
+   - `THEME`: resolved theme values, keyed by theme role name.
+   - `#mockContent`: mirror the real component. Delete pieces the change does not touch.
+   - `VARIANTS`: first entry = current state, then 1-3 proposals. Recommend one in the chat.
+   - `CONTROLS` / `<aside id="controls">`: only for continuous values. Delete the aside otherwise.
+   - `snippet()`: print values in the exact target format (theme JSON roles or defs, TSX props).
+   - `STORE_KEY`: unique per mockup.
+4. Fidelity: Consolas, sizes in `ch` and lines so one cell = one character, colors only through the
+   theme-role CSS vars. Page chrome around the mock follows `base/theme`.
+
+## Self-check before showing
+
+```powershell
+$file = "C:\Users\Foster\.config\opencode\plans\mockups\<planName>.html"
+node -e "const h=require('fs').readFileSync(process.argv[1],'utf8');new Function(h.match(/<script>([\s\S]*)<\/script>/)[1])" $file
+if ($LASTEXITCODE -ne 0) { throw "script parse failed" }
+$png = [System.IO.Path]::ChangeExtension($file, '.png')
+& "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe" --headless=new --disable-gpu `
+  --window-size=1600,1000 --screenshot="$png" ([System.Uri]$file).AbsoluteUri 2>&1 | Out-Null
+if (-not (Test-Path -LiteralPath $png)) { throw "no screenshot" }
+```
+
+Read the PNG and fix overlaps, clipping, or wrong colors before the user sees the page. Do not claim
+it renders unless this ran.
+
+## Show it
+
+- `Start-Process -LiteralPath $file`, then give the user the path and a few lines: what each option
+  is and which one you recommend.
+- Say once that a browser only approximates WezTerm (font, cell size, color rendering).
+- After the user picks, write the chosen values into the plan. The mockup stays next to the plan as
+  its visual reference. Implementation follows the normal rules (no code edits during `/spit`).

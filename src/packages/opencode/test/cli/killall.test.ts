@@ -70,7 +70,7 @@ test("killall on macOS matches AI app bundles and CLIs, not system processes wit
   const mac = (executable: string, command = executable) =>
     row(1, 0, 1, Killall.darwinName(executable, command), command, executable)
   const roots = [
-    "/Applications/Cursor.app/Contents/Frameworks/Cursor Helper.app/Contents/MacOS/Cursor Helper",
+    "/Applications/Codex.app/Contents/Frameworks/Codex Helper.app/Contents/MacOS/Codex Helper",
     "/Applications/ChatGPT.app/Contents/MacOS/ChatGPT",
     "/Users/foster/.local/share/claude/versions/2.1.3",
     "/Users/foster/.local/bin/opencode",
@@ -79,6 +79,7 @@ test("killall on macOS matches AI app bundles and CLIs, not system processes wit
     "/System/Library/PrivateFrameworks/TextInputUIMacHelper.framework/Versions/A/XPCServices/CursorUIViewService.xpc/Contents/MacOS/CursorUIViewService",
     "/bin/zsh",
     "/Applications/WezTerm.app/Contents/MacOS/wezterm-gui",
+    "/Applications/Cursor.app/Contents/MacOS/Cursor",
   ]
   expect(roots.map((executable) => Killall.isRoot(mac(executable), "darwin"))).toEqual(roots.map(() => true))
   expect(others.map((executable) => Killall.isRoot(mac(executable), "darwin"))).toEqual(others.map(() => false))

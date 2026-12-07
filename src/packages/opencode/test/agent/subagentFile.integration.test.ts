@@ -51,7 +51,7 @@ it.instance("agent list reflects subagent file upsert and remove", () =>
     expect(yield* names).toContain("general-seed")
 
     yield* Effect.promise(() =>
-      SubagentFile.upsert({ name: "general-added", model: "cursor/added", description: 'Added: "model".' }, file),
+      SubagentFile.upsert({ name: "general-added", model: "openrouter/added", description: 'Added: "model".' }, file),
     )
     expect(yield* names).toContain("general-added")
     expect(yield* Effect.promise(() => SubagentFile.names(file))).toEqual(["general-seed", "general-added"])
@@ -61,7 +61,7 @@ it.instance("agent list reflects subagent file upsert and remove", () =>
     // Merging a level shows up in the loaded agent
     yield* Effect.promise(() =>
       SubagentFile.upsert(
-        { name: "general-added", model: "cursor/added", reasoning: { low: "on", high: "manual" } },
+        { name: "general-added", model: "openrouter/added", reasoning: { low: "on", high: "manual" } },
         file,
       ),
     )

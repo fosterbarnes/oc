@@ -8,8 +8,6 @@ const REQUEST_TIMEOUT_MS = 15_000
 /** Shared probe inputs; tests override paths, env, clock, and fetch. */
 export type UsageOptions = {
   authPath?: string
-  cursorSessionToken?: string
-  cursorDbPath?: string
   claudeCredentialsPath?: string
   claudeUsageCachePath?: string
   /** oc.json `claudeAccountNames`, for pooled account names. */

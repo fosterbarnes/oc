@@ -8,7 +8,6 @@ import { Effect, Schema } from "effect"
 import * as Stream from "effect/Stream"
 import { isClaudeCodeProvider } from "@/provider/claude-code/shared"
 import { CLAUDE_AGENT_PROVIDER_ID } from "@/provider/claude-agent/id"
-import { CURSOR_PROVIDER_ID } from "@/provider/cursor/shared"
 import { Provider } from "@/provider/provider"
 import { Agent } from "../agent/agent"
 import { Instruction } from "./instruction"
@@ -54,15 +53,10 @@ export function makeSideQuestion({
     }
 
     const model = input.model ?? agent.model ?? (yield* currentModel(input.sessionID))
-    const unsupported = isClaudeCodeProvider(model.providerID)
-      ? "Claude Code"
-      : model.providerID === CURSOR_PROVIDER_ID
-        ? "Cursor"
-        : undefined
-    if (unsupported) {
+    if (isClaudeCodeProvider(model.providerID)) {
       return yield* new GenerateUnsupportedError({
         providerID: model.providerID,
-        message: `/btw is not available on ${unsupported} yet`,
+        message: "/btw is not available on Claude Code yet",
       })
     }
     const resolved = yield* provider.getModel(model.providerID, model.modelID)

@@ -1,0 +1,279 @@
+<!doctype html>
+<!--
+  oc:tui-mockup starter. Copy to C:\Users\Foster\.config\opencode\plans\mockups\<planName>.html, then:
+  1. THEME: resolved values of the active theme (drac below). Re-read the theme JSON if it changed.
+  2. #mockContent: mirror the real component (.tsx): same strings, glyphs, row order. Delete pieces
+     the change does not touch; #dialogContent is a spare piece for dialogs and lists.
+  3. VARIANTS: one entry per option, `roles` overrides THEME. First entry = current state.
+     Delete the "Options" heading and #variants if there is only one option.
+  4. CONTROLS: roles the user may tune. Delete <aside id="controls"> when nothing is continuous.
+  5. snippet(): print the picked values in the exact target format.
+  6. STORE_KEY: unique per mockup so saved edits do not leak between mockups.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<title>oc mockup</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 16px; background: #1B1B1B; color: #D0D0D0; font: 13px Consolas, monospace; }
+  h2 { margin: 18px 0 8px; font-size: 14px; color: #FFFFFF; }
+  button, input { font: inherit; color: #FFFFFF; }
+  :focus-visible { outline: 2px solid #AC98C7; outline-offset: 1px; }
+  button { background: #2A2A2A; border: 1px solid #3F3F3F; border-radius: 3px; padding: 4px 10px; cursor: pointer; }
+  button:hover { background: #404040; }
+  button:active { background: #383838; }
+  button.primary { background: #765E98; border-color: #765E98; }
+  button.primary:hover { background: #9373C0; }
+
+  .layout { display: flex; gap: 16px; align-items: flex-start; }
+  .layout > .mock { flex: 1; }
+  aside { width: 380px; flex: none; background: #222222; border-radius: 4px; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+  aside h2 { margin-top: 10px; }
+  .row { display: grid; grid-template-columns: 1fr 34px 82px; gap: 6px; align-items: center; }
+  .row input[type=color] { width: 34px; height: 24px; padding: 0; border: 1px solid #5E5E5E; border-radius: 3px; background: none; }
+  .row input[type=text] { background: #1B1B1B; border: 1px solid #5E5E5E; border-radius: 3px; padding: 3px 6px; }
+  .row input[type=text][aria-invalid=true] { border-color: #F44336; }
+  .buttons { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; align-items: center; }
+  .contrast div { display: flex; justify-content: space-between; }
+  .fail { color: #F44336; }
+  .ok { color: #4CAF50; }
+  textarea { width: 100%; height: 190px; background: #1B1B1B; color: #CCCCCC; border: 1px solid #5E5E5E; border-radius: 3px; font: 11px Consolas, monospace; resize: vertical; }
+  .hint { color: #888888; font-size: 11px; }
+
+  /* Mock terminal. Colors come only from theme-role vars; sizes in ch/lines so one cell = one character. */
+  .mock { display: grid; grid-template-columns: 1fr 34ch; gap: 1ch; padding: 1ch; background: var(--background); color: var(--text); height: 34em; line-height: 1.25; border-radius: 4px; overflow: hidden; }
+  .main { display: flex; flex-direction: column; gap: 0.8em; overflow: hidden; }
+  .muted { color: var(--textMuted); }
+  .accent { color: var(--accent); }
+  .primary-fg { color: var(--primary); }
+  .secondary-fg { color: var(--secondary); }
+  .warning-fg { color: var(--warning); }
+  .bar { background: var(--backgroundPanel); border-left: 2px solid var(--accent); padding: 0.4em 1ch; }
+  .diff { background: var(--diffContextBg); border: 1px solid var(--border); padding: 0.3em 1ch; }
+  .add { background: var(--diffAddedBg); color: var(--diffAdded); }
+  .rem { background: var(--diffRemovedBg); color: var(--diffRemoved); }
+  .element { background: var(--backgroundElement); border: 1px solid var(--borderActive); padding: 0.3em 1ch; }
+  .prompt { margin-top: auto; }
+  .side { background: var(--backgroundPanel); padding: 1ch; border-left: 1px solid var(--borderSubtle); overflow: hidden; }
+  .dialog { background: var(--backgroundPanel); border: 1px solid var(--border); padding: 0.5em 2ch; }
+  .dialog .selected { background: var(--primary); color: var(--background); }
+
+  .variants { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 12px; }
+  .card { padding: 6px; text-align: left; background: #222222; border: 2px solid transparent; border-radius: 4px; }
+  .card:hover { background: #2A2A2A; }
+  .card[aria-pressed=true] { border-color: #8363B0; }
+  .card .mock { font-size: 9px; pointer-events: none; }
+  .card .name { color: #FFFFFF; margin-top: 4px; }
+  .card .note { color: #B3B3B3; }
+</style>
+</head>
+<body>
+<div class="layout">
+  <div class="mock" id="live"></div>
+  <aside id="controls">
+    <div id="rows"></div>
+    <div class="buttons">
+      <button id="derive" title="Recompute the other surfaces from background using fixed lightness steps">Derive from background</button>
+      <button id="reset" title="Reload the option you last clicked">Reset to option</button>
+    </div>
+    <h2>Contrast</h2>
+    <div class="contrast" id="contrast"></div>
+    <h2>Values</h2>
+    <textarea id="snippet" readonly></textarea>
+    <div class="buttons"><button class="primary" id="copy">Copy</button><span class="hint" id="copied"></span></div>
+  </aside>
+</div>
+<h2>Options</h2>
+<div class="variants" id="variants"></div>
+
+<template id="mockContent">
+  <div class="main">
+    <div>Added the inventory, your decisions, and cleanup steps to the plan file.</div>
+    <div><span class="accent">&#9635;</span> Build <span class="muted">· Claude Opus 5.5 (4×) · 7:29 PM · 43m 37s</span></div>
+    <div class="bar">/think<br><span class="muted">7:29 PM</span></div>
+    <div><span class="warning-fg">+ Thought:</span> <span class="muted">2m 8s</span></div>
+    <div>$ cat ~/.opencode/commands/think.md | head -60</div>
+    <div class="muted">→ Read src\packages\tui\src\editor.ts</div>
+    <div class="diff">
+      <div class="rem">- background: "#1A1D29"</div>
+      <div class="add">+ background: "#1C1B1F"</div>
+      <div class="muted">  backgroundPanel: ...</div>
+    </div>
+    <div class="element">backgroundElement + borderActive</div>
+    <div class="bar prompt">&#9646;<br><span class="primary-fg">Build</span> . Claude Opus 5.5 <span class="muted">Claude</span> . <span class="secondary-fg">max</span></div>
+  </div>
+  <div class="side">
+    <div>oc - prioritizing tasks</div>
+    <div class="muted">ses_e859bfbb7ffen</div><br>
+    <div class="secondary-fg">&gt; Switch Session</div>
+    <div class="secondary-fg">&gt; Command Palette</div>
+    <div class="secondary-fg">&gt; Subagents</div><br>
+    <div>+ Context <span class="muted">(36% used)</span></div>
+    <div>+ MCP <span class="muted">(5 active)</span></div><br>
+    <div>- <span class="accent">scripts</span></div>
+    <div class="muted">&nbsp; .scripts\build.ps1</div>
+  </div>
+</template>
+
+<template id="dialogContent">
+  <div class="dialog">
+    <div>Themes <span class="muted">esc</span></div><br>
+    <div class="muted">Search</div><br>
+    <div>drac</div>
+    <div class="selected">drac-neutral</div>
+    <div>dracula</div>
+  </div>
+</template>
+
+<script>
+  const STORE_KEY = 'ocMockup:template';
+
+  // Resolved drac.json (dark). Keys are theme role names, so values copy straight back.
+  const THEME = {
+    background: '#1A1D29', backgroundPanel: '#2C2C3C', backgroundElement: '#343446',
+    border: '#414559', borderActive: '#51576D', borderSubtle: '#626880',
+    text: '#EFEFFA', textMuted: '#949CB8',
+    primary: '#8DA4E2', secondary: '#CA9EE6', accent: '#9D7CD8', warning: '#F7E9B5',
+    diffAdded: '#7FD88F', diffRemoved: '#E78284', diffAddedBg: '#354437', diffRemovedBg: '#462525',
+    diffContextBg: '#292C3C',
+  };
+
+  // First entry is the current state.
+  const VARIANTS = [
+    { name: 'Current', note: 'drac', roles: {} },
+    { name: 'Neutral', note: 'base tokens', roles: { background: '#1B1B1B', backgroundPanel: '#222222', backgroundElement: '#2A2A2A', border: '#3F3F3F', borderActive: '#4E4E4E', borderSubtle: '#5E5E5E', diffContextBg: '#1F1F1F' } },
+  ];
+
+  // Tunable roles. derive = lightness step above background for "Derive from background".
+  const CONTROLS = [
+    { role: 'background' },
+    { role: 'backgroundPanel', derive: 10 },
+    { role: 'backgroundElement', derive: 18 },
+    { role: 'border', derive: 35 },
+    { role: 'borderActive', derive: 51 },
+    { role: 'borderSubtle', derive: 67 },
+    { role: 'diffContextBg', derive: 6 },
+    { role: 'text' },
+    { role: 'textMuted' },
+  ];
+
+  // [label, foreground role, background role, minimum ratio]
+  const CONTRAST = [
+    ['text on background', 'text', 'background', 7],
+    ['textMuted on background', 'textMuted', 'background', 4.5],
+    ['textMuted on panel', 'textMuted', 'backgroundPanel', 4.5],
+    ['text on element', 'text', 'backgroundElement', 7],
+    ['border vs background', 'border', 'background', 1.5],
+  ];
+
+  // Target format: theme JSON roles. Adapt when roles live in defs (drac borders use fosterSurface*).
+  function snippet(state) {
+    return CONTROLS.map(({ role }) =>
+      `"${role}": {\n  "dark": "${state[role]}",\n  "light": "${state[role]}"\n},`).join('\n');
+  }
+
+  const HEX = /^#[0-9a-f]{6}$/i;
+  const $ = (id) => document.getElementById(id);
+  const resolve = (variant) => ({ ...THEME, ...variant.roles });
+  const fill = (el) => el.append($('mockContent').content.cloneNode(true));
+  const paint = (el, colors) => {
+    for (const [role, value] of Object.entries(colors)) el.style.setProperty('--' + role, value);
+  };
+  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const toHex = (c) => '#' + c.map((v) => Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0')).join('').toUpperCase();
+  const luminance = (hex) => {
+    const [r, g, b] = rgb(hex).map((v) => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const ratio = (a, b) => {
+    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+
+  const saved = JSON.parse(localStorage.getItem(STORE_KEY) ?? 'null');
+  let selected = Math.min(saved?.selected ?? VARIANTS.length - 1, VARIANTS.length - 1);
+  let state = saved?.state ?? resolve(VARIANTS[selected]);
+
+  const controls = $('controls');
+  const inputs = {};
+  if (controls) {
+    for (const { role } of CONTROLS) {
+      const row = document.createElement('div');
+      row.className = 'row';
+      row.innerHTML = `<label for="c_${role}">${role}</label>
+        <input type="color" id="c_${role}" aria-label="${role} color picker">
+        <input type="text" maxlength="7" spellcheck="false" aria-label="${role} hex value">`;
+      const [, color, hex] = row.children;
+      color.addEventListener('input', () => set({ [role]: color.value.toUpperCase() }));
+      hex.addEventListener('input', () => {
+        const valid = HEX.test(hex.value);
+        hex.setAttribute('aria-invalid', String(!valid));
+        if (valid) set({ [role]: hex.value.toUpperCase() });
+      });
+      inputs[role] = { color, hex };
+      $('rows').append(row);
+    }
+    $('derive').addEventListener('click', () => {
+      const base = rgb(state.background);
+      set(Object.fromEntries(CONTROLS.filter((c) => c.derive !== undefined)
+        .map(({ role, derive }) => [role, toHex(base.map((v) => v + derive))])));
+    });
+    $('reset').addEventListener('click', () => set(resolve(VARIANTS[selected])));
+    $('copy').addEventListener('click', async () => {
+      await navigator.clipboard.writeText($('snippet').value);
+      $('copied').textContent = 'Copied';
+      setTimeout(() => ($('copied').textContent = ''), 1500);
+    });
+  }
+
+  function set(changes) {
+    state = { ...state, ...changes };
+    render();
+  }
+
+  function render() {
+    paint($('live'), state);
+    if (controls) {
+      for (const [role, { color, hex }] of Object.entries(inputs)) {
+        color.value = state[role].toLowerCase();
+        if (document.activeElement !== hex) hex.value = state[role];
+      }
+      $('contrast').innerHTML = CONTRAST.map(([label, fg, bg, min]) => {
+        const r = ratio(state[fg], state[bg]);
+        const pass = r >= min;
+        return `<div><span>${label}</span><span class="${pass ? 'ok' : 'fail'}">${r.toFixed(2)}:1 ${pass ? 'ok' : 'low'}</span></div>`;
+      }).join('');
+      $('snippet').value = snippet(state);
+    }
+    for (const [i, card] of [...($('variants')?.children ?? [])].entries()) {
+      card.setAttribute('aria-pressed', String(i === selected));
+    }
+    localStorage.setItem(STORE_KEY, JSON.stringify({ selected, state }));
+  }
+
+  for (const [i, variant] of VARIANTS.entries()) {
+    const list = $('variants');
+    if (!list) break;
+    const card = document.createElement('button');
+    card.className = 'card';
+    card.title = `Load ${variant.name} into the large view`;
+    card.innerHTML = `<div class="mock"></div><div class="name">${variant.name} <span class="note">${variant.note}</span></div>`;
+    const mock = card.querySelector('.mock');
+    fill(mock);
+    paint(mock, resolve(variant));
+    card.addEventListener('click', () => {
+      selected = i;
+      set(resolve(variant));
+    });
+    list.append(card);
+  }
+
+  fill($('live'));
+  render();
+</script>
+</body>
+</html>

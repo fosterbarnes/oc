@@ -260,7 +260,7 @@ describe("Instruction instructionsByModel", () => {
               Effect.succeed({
                 instructionsByModel: {
                   "claude-code/*": [{ base: path.join(dir, "base.md") }, path.join(dir, "claude.md")],
-                  "cursor/*": [path.join(dir, "cursor.md")],
+                  "openrouter/*": [path.join(dir, "openrouter.md")],
                 },
               }),
           }),
@@ -272,7 +272,7 @@ describe("Instruction instructionsByModel", () => {
 
   it.live("adds files and base only for matching models", () =>
     Effect.gen(function* () {
-      const dir = yield* tmpWithFiles({ "base.md": "# Base", "claude.md": "# Claude", "cursor.md": "# Cursor" })
+      const dir = yield* tmpWithFiles({ "base.md": "# Base", "claude.md": "# Claude", "openrouter.md": "# OpenRouter" })
       const projectTmp = yield* tmpdirScoped()
 
       yield* Effect.gen(function* () {
@@ -282,13 +282,13 @@ describe("Instruction instructionsByModel", () => {
         expect(own(yield* svc.system("claude-code/claude-opus-5-5"))).toEqual([
           `Instructions from: ${path.join(dir, "claude.md")}\n# Claude`,
         ])
-        expect(own(yield* svc.system("cursor/composer-2.5"))).toEqual([
-          `Instructions from: ${path.join(dir, "cursor.md")}\n# Cursor`,
+        expect(own(yield* svc.system("openrouter/qwen/qwen3-coder"))).toEqual([
+          `Instructions from: ${path.join(dir, "openrouter.md")}\n# OpenRouter`,
         ])
         expect(own(yield* svc.system("openai/gpt-5.6"))).toEqual([])
         expect(own(yield* svc.system())).toEqual([])
         expect(yield* svc.base("claude-code/claude-opus-5-5")).toBe("# Base")
-        expect(yield* svc.base("cursor/composer-2.5")).toBeUndefined()
+        expect(yield* svc.base("openrouter/qwen/qwen3-coder")).toBeUndefined()
       }).pipe(provideInstance(projectTmp), Effect.provide(byModelLayer(dir)))
     }),
   )

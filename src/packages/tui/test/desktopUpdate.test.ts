@@ -158,20 +158,12 @@ test("ignores progress lines when reading a failed install", () => {
   expect(parseDesktopInstallOutput(output)).toEqual({ ok: false, message: "Install failed: Access is denied" })
 })
 
-test("parses ChatGPT and Cursor labels with the shared checker", () => {
+test("parses the ChatGPT label with the shared checker", () => {
   expect(parseDesktopCheckOutput("UPDATE 1.0 2.0\n", "ChatGPT Desktop")).toEqual({
     ok: true,
     upToDate: false,
     oldVersion: "1.0",
     newVersion: "2.0",
-  })
-  expect(
-    parseDesktopCheckOutput("Cursor Desktop system install not supported\n", "Cursor Desktop", [
-      "Cursor Desktop system install not supported",
-    ]),
-  ).toEqual({
-    ok: false,
-    message: "Cursor Desktop system install not supported",
   })
 })
 

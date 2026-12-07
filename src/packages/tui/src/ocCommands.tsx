@@ -1187,7 +1187,7 @@ export function createOcCommands(input: {
                 {
                   value: true,
                   title: "on",
-                  description: "Install right away; can close Claude Desktop, Cursor, and ChatGPT without asking",
+                  description: "Install right away; can close Claude Desktop and ChatGPT without asking",
                 },
                 { value: false, title: "off", description: "Ask before installing apps" },
               ]}
@@ -1328,14 +1328,14 @@ export function createOcCommands(input: {
               name: "oc.killall",
               title: "Kill all AI processes",
               desc:
-                "oc, Claude, ChatGPT, Codex, Cursor, and everything they started; logs to " +
+                "oc, Claude, ChatGPT, Codex, and everything they started; logs to " +
                 (process.platform === "win32" ? "%LOCALAPPDATA%\\oc\\killall" : "~/.local/share/opencode/killall"),
               slashName: "killall",
               run: async () => {
                 const confirmed = await DialogConfirm.show(
                   dialog,
                   "Kill all AI processes",
-                  "Stops every oc, opencode, Claude, ChatGPT, Codex, and Cursor process and everything they " +
+                  "Stops every oc, opencode, Claude, ChatGPT, and Codex process and everything they " +
                     "started, including this window. Unsaved work in those apps is lost.",
                 )
                 if (!confirmed) return

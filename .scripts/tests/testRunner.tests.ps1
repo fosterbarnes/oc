@@ -23,32 +23,29 @@ assert (@($unit | Where-Object Command -ne bun).Count -eq 0) 'Unit suites must u
 foreach ($check in $unit) {
     assert (Test-Path -LiteralPath $check.Directory -PathType Container) "Unit package is missing: $($check.Name)"
 }
-$providers = @(& $runner -Category providers -DryRun)
-assert ($providers.Count -gt 0) 'Provider category must select the Cursor runtime.'
-assert (@($providers | Where-Object Command -ne node).Count -eq 0) 'Providers must use Node.'
 # Every package test folder must belong to a suite, so a new package cannot be silently skipped.
-$suiteDirectories = @($unit + $providers | ForEach-Object Directory)
+$suiteDirectories = @($unit | ForEach-Object Directory)
 foreach ($testDirectory in Get-ChildItem -Path "$PSScriptRoot/../../src/packages/*/test", "$PSScriptRoot/../../src/packages/*/*/test" -Directory) {
     assert ($testDirectory.Parent.FullName -in $suiteDirectories) "No suite runs $($testDirectory.FullName)."
 }
 $generated = @(& $runner -Category generated -DryRun)
 $all = @(& $runner -All -DryRun)
-assert ($all.Count -eq $unit.Count + $providers.Count + 2 + $generated.Count) 'All must include package tests, HttpApi, typecheck, and generation steps.'
+assert ($all.Count -eq $unit.Count + 2 + $generated.Count) 'All must include package tests, HttpApi, typecheck, and generation steps.'
 assert (@($all | Where-Object { $_.Name -eq 'httpapi' }).Count -eq 1) 'All must include HttpApi.'
 assert (@($all | Where-Object { $_.Name -eq 'typecheck' }).Count -eq 1) 'All must include typecheck.'
 assert (@(& $runner -Package core,core -DryRun).Count -eq 1) 'Duplicate selections must run once.'
-assert (@(& $runner -Category unit,providers,unit -DryRun).Count -eq $unit.Count + $providers.Count) 'Categories must deduplicate.'
+assert (@(& $runner -Category unit,typecheck,unit -DryRun).Count -eq $unit.Count + 1) 'Categories must deduplicate.'
 
-$filtered = @(& $runner -Package cursor-runtime -File test/main.test.mjs -Name '^forwardData preserves ordered data' -DryRun)
+$filtered = @(& $runner -Package schema -File test/event.test.ts -Name 'definition is pure' -DryRun)
 assert ($filtered.Count -eq 1) 'File selection must run one check.'
-assert (($filtered[0].Arguments -join '|') -eq '--test|--test-name-pattern|^forwardData preserves ordered data|./test/main.test.mjs') 'Node filters must precede the exact file path.'
+assert (($filtered[0].Arguments -join '|') -eq 'test|--timeout|30000|--only-failures|--test-name-pattern|definition is pure|./test/event.test.ts') 'Bun filters must precede the exact file path.'
 $bunFilter = @(& $runner -Package schema -File test/event.test.ts -Name 'event' -DryRun)
 assert ($bunFilter[0].Arguments[-1] -eq './test/event.test.ts') 'Bun file selection must use an exact path.'
 assert ($bunFilter[0].Arguments -contains '--test-name-pattern') 'Bun name filter is missing.'
 assertRejected @{ Package = 'unknown' } 'Unknown package'
 assertRejected @{ Package = 'schema'; Fiel = 'test/event.test.ts' } "parameter name 'Fiel'"
 assertRejected @{ Package = 'core'; All = $true } 'not a combination'
-assertRejected @{ File = 'test/main.test.mjs' } 'exactly one'
+assertRejected @{ File = 'test/event.test.ts' } 'exactly one'
 assertRejected @{ Package = @('core', 'schema'); Name = 'event' } 'exactly one'
 assertRejected @{ Package = 'core'; File = '../schema/test/event.test.ts' } 'inside the selected package'
 assertRejected @{ Package = 'core'; File = 'missing.test.ts' } 'does not exist'
@@ -56,7 +53,7 @@ assert ((Get-Location).Path -eq $before) 'Dry runs must not change the working d
 
 $watcher = $env:OPENCODE_EXPERIMENTAL_DISABLE_FILEWATCHER
 $actions = $env:GITHUB_ACTIONS
-& $runner -Package cursor-runtime -File test/main.test.mjs -Name '^forwardData preserves ordered data'
+& $runner -Package schema -File test/event.test.ts -Name 'definition is pure'
 assert ((Get-Location).Path -eq $before) 'Successful checks must restore the working directory.'
 assert ($env:OPENCODE_EXPERIMENTAL_DISABLE_FILEWATCHER -eq $watcher) 'Successful checks must restore watcher settings.'
 assert ($env:GITHUB_ACTIONS -eq $actions) 'Successful checks must restore Actions settings.'
@@ -85,7 +82,7 @@ assert ((Get-Location).Path -eq $before) 'Generation preflight must restore the 
 # An invalid native regex proves runner errors propagate without executing a test body.
 $rejected = $false
 try {
-    & $runner -Package cursor-runtime -File test/main.test.mjs -Name '['
+    & $runner -Package schema -File test/event.test.ts -Name '['
 } catch {
     assert ($_.Exception.Message -like '*failed (exit *') 'Native failure must include its exit code.'
     $rejected = $true

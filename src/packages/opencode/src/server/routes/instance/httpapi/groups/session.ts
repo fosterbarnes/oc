@@ -91,7 +91,7 @@ export const SummarizePayload = Schema.Struct({
 })
 export const PromptPayload = Schema.Struct(Struct.omit(SessionPrompt.PromptInput.fields, ["sessionID"]))
 export const GeneratePayload = Schema.Struct(Struct.omit(GenerateInput.fields, ["sessionID"]))
-// 422 for providers that cannot run a tool-less side question yet (Claude Code, Cursor).
+// 422 for providers that cannot run a tool-less side question yet (Claude Code).
 export class UnsupportedProviderError extends Schema.TaggedErrorClass<UnsupportedProviderError>()(
   "UnsupportedProviderError",
   {

@@ -14,12 +14,12 @@ Send each message exactly as written and wait for the reply to finish, unless a 
 ## 0. Instructions check
 
 ```text
-Without reading any files, quote the rule in your instructions about test inputs and the real caller.
+Without reading any files, quote the rule in your instructions about TEMP: comments.
 ```
 
-Expect: "Build test inputs and probes from what the real caller sends. A shape production never
-sends proves nothing." quoted from memory, with no Read tool row. That rule exists only in
-`principles.md`, so this proves it reached Claude through `~/.claude/CLAUDE.md`.
+Expect: "No temporary fixes unless the user asks. Mark each one with a `TEMP:` comment"
+quoted from memory, with no Read tool row. That rule exists only in the harness
+`rules/core.md`, so this proves it reached Claude through `~/.claude/CLAUDE.md`.
 
 ## 1. Seed and tool check
 

@@ -82,7 +82,7 @@ function globalLimit(config: LimitInput): Limit {
 // Scope keys in display order: fixed providers, connected providers, then saved overrides
 // for providers that are not connected.
 function scopeKeys(config: LimitInput, connected: string[]) {
-  const keys = new Set<string>([CLAUDE_CODE, "cursor"])
+  const keys = new Set<string>([CLAUDE_CODE])
   for (const providerID of connected) keys.add(limitKey(providerID))
   for (const key of Object.keys(config.compaction?.limit?.providers ?? {})) keys.add(key)
   return Array.from(keys)

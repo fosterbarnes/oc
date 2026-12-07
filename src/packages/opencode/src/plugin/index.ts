@@ -29,6 +29,7 @@ import { errorMessage } from "@/util/error"
 import { PluginLoader } from "./loader"
 import {
   parsePluginSpecifier,
+  pluginSource,
   readPluginId,
   readV1Plugin,
   resolvePluginId,
@@ -40,7 +41,6 @@ import type { WorkspaceAdapter } from "@/control-plane/types"
 import { RuntimeFlags } from "@/effect/runtime-flags"
 import { EventV2Bridge } from "@/event-v2-bridge"
 import { InstallationChannel } from "@opencode-ai/core/installation/version"
-import { CursorPlugin } from "./cursor"
 import { ClaudeCodePlugin } from "@/provider/claude-code"
 import { ClaudeAgentAuthPlugin } from "./claude-agent"
 
@@ -113,7 +113,6 @@ function internalPlugins(flags: RuntimeFlags.Info): PluginInstance[] {
     SnowflakeCortexAuthPlugin,
     XaiAuthPlugin,
     CerebrasPlugin,
-    CursorPlugin,
     ClaudeCodePlugin,
     ClaudeAgentAuthPlugin,
   ]
@@ -262,6 +261,12 @@ const layer = Layer.effect(
                 const cause = error instanceof Error ? (error.cause ?? error) : error
                 const message = stage === "load" ? errorMessage(error) : errorMessage(cause)
                 record(resolved ?? candidate.plan, "failed", message)
+
+                // A local path is not installed, and has no package@version to name.
+                if (stage === "install" && pluginSource(spec) === "file") {
+                  publishPluginError(`Failed to load plugin ${spec}: ${message}`)
+                  return
+                }
 
                 if (stage === "install") {
                   const parsed = parsePluginSpecifier(spec)

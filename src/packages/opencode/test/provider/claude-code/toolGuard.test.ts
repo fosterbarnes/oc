@@ -52,7 +52,7 @@ describe.skipIf(!cliPath)("Claude tool guard", () => {
     90_000,
   )
 
-  // F29: a read-only child (Cursor `readonly`) on a Claude model: the guard denies Claude's own shell
+  // F29: a read-only child (agent entry `readonly: true`) on a Claude model: the guard denies Claude's own shell
   // and write tools even when config allows them, and leaves reads alone.
   cliIt.live(
     "a read-only session blocks Claude's shell and writes but allows reads",

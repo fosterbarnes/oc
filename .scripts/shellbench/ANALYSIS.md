@@ -1,6 +1,6 @@
 # shellbench findings
 
-Plan: `docs/dev/shellBenchPlan.md`. Raw reports: `shellbench-*.md` / `.json` here (gitignored).
+Report: `docs/dev/shellBenchReport.md`. Raw reports: `shellbench-*.md` / `.json` here (gitignored).
 
 ## 2026-11-11 - Chunk 0 + Test 1 (agent shell calls)
 

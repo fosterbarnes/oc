@@ -258,11 +258,10 @@ type BundledSDK = {
   responses?: (modelId: string) => LanguageModelV3
 }
 
+// Cursor support was removed. An old config naming these packages must fail, not download them.
+const _RETIRED_PROVIDER_NPM = new Set(["@opencode-ai/cursor", "cursor-opencode-provider"])
+
 const BUNDLED_PROVIDERS: Record<string, () => Promise<(opts: any) => BundledSDK>> = {
-  "@opencode-ai/cursor": () => import("./cursor").then((m) => m.createCursor),
-  // Pre-fold configs named oakimov's npm package. Load the in-tree provider
-  // instead of `Npm.add("cursor-opencode-provider")`.
-  "cursor-opencode-provider": () => import("./cursor").then((m) => m.createCursor),
   "@opencode-ai/claude-code": () => import("./claude-code").then((m) => m.createClaudeCode),
   // Pre-fold configs pinned the plugin package as the provider npm.
   "@khalilgharbaoui/opencode-claude-code-plugin": () => import("./claude-code").then((m) => m.createClaudeCode),
@@ -2083,6 +2082,11 @@ const layer = Layer.effect(
           s.sdk.set(key, loaded)
           return loaded as SDK
         }
+
+        if (_RETIRED_PROVIDER_NPM.has(model.api.npm))
+          throw new Error(
+            `${model.api.npm}: Cursor support was removed from oc. Remove the "${model.providerID}" provider from your config.`,
+          )
 
         const installedPath = await (async () => {
           if (model.api.npm.startsWith("file://")) {

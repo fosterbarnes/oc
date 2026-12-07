@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { terminalAppScript } from "@opencode-ai/core/util/terminal"
@@ -25,12 +25,6 @@ import {
   writeJsonObject,
 } from "../../src/routes/session/sidebar-tools/settings.ts"
 import {
-  readCursorSessionToken,
-  writeCursorSessionToken,
-  clearCursorSessionToken,
-  cursorSessionSecretPath,
-} from "../../src/routes/session/sidebar-tools/cursorToken.ts"
-import {
   displayPath,
   everythingSearchArgs,
   everythingSearchQuery,
@@ -47,11 +41,6 @@ import {
   probeClaudeCodePool,
   probeClaudeCodeUsage,
 } from "../../src/routes/session/sidebar-tools/usage/claude.ts"
-import {
-  cursorSessionCookie,
-  cursorDbPath,
-  probeCursorUsage,
-} from "../../src/routes/session/sidebar-tools/usage/cursor.ts"
 import { resolveAuthPath } from "../../src/routes/session/sidebar-tools/usage/fetch.ts"
 import { orderUsageWindows } from "../../src/routes/session/sidebar-tools/usage/format.ts"
 import {
@@ -1187,9 +1176,8 @@ test("migrates openSidebar files once into oc's own files and leaves them untouc
       showMcp: true,
       showLsp: false,
       scripts: { terminal: "wezterm-tab" },
-      usageProviders: ["cursor"],
+      usageProviders: ["openrouter"],
       fileRootPins: [favorite],
-      cursorSessionToken: "legacy-token",
     })
     writeJsonObject(legacyProject, {
       projectDirectory: project,
@@ -1200,7 +1188,6 @@ test("migrates openSidebar files once into oc's own files and leaves them untouc
     })
     const before = [readFileSync(legacyUser, "utf8"), readFileSync(legacyProject, "utf8")]
     const userPath = path.join(root, "config", "sidebar.json")
-    const tokenPath = path.join(root, "data", "cursor-session")
     const statePath = sidebarStatePath(path.join(root, "state"), project)
     const noKv = () => ({ scriptPins: [], favoriteFileRoots: [], recentFileRoots: [], fileRoots: {} })
     const migrate = (
@@ -1208,16 +1195,14 @@ test("migrates openSidebar files once into oc's own files and leaves them untouc
       state: string,
       kvState: Parameters<typeof migrateLegacySidebar>[0]["kvState"] = noKv,
       user = userPath,
-    ) =>
-      migrateLegacySidebar({ projectRoot, statePath: state, kvState, homeDirectory: home, userPath: user, tokenPath })
+    ) => migrateLegacySidebar({ projectRoot, statePath: state, kvState, homeDirectory: home, userPath: user })
 
     migrate(project, statePath)
     assert.deepEqual(JSON.parse(readFileSync(userPath, "utf8")), {
       visibility: { showMcp: true, showLsp: false },
       scripts: { terminal: "wezterm-tab" },
-      usageProviders: ["cursor"],
+      usageProviders: ["openrouter"],
     })
-    assert.equal(readCursorSessionToken(tokenPath), "legacy-token")
     const settings = loadSidebarSettings(statePath, userPath)
     assert.deepEqual(settings.scriptPins, ["build"])
     assert.deepEqual(settings.favoriteFileRoots, [normalizeRootPath(favorite)])
@@ -1276,14 +1261,19 @@ test("usage providers default to connected providers until a list is saved", () 
   assert.equal(normalizeSidebarSettings({}).usageProviders, undefined)
   assert.equal(normalizeSidebarSettings({ usageProviders: "openai" }).usageProviders, undefined)
   assert.deepEqual(
-    normalizeSidebarSettings({ usageProviders: ["cursor"] }, normalizeSidebarSettings({})).usageProviders,
-    ["cursor"],
+    normalizeSidebarSettings({ usageProviders: ["openrouter"] }, normalizeSidebarSettings({})).usageProviders,
+    ["openrouter"],
   )
-  assert.deepEqual([...USAGE_PROVIDER_IDS], ["openai", "cursor", "opencode-go", "openrouter", "claude-code"])
+  assert.deepEqual([...USAGE_PROVIDER_IDS], ["openai", "opencode-go", "openrouter", "claude-code"])
 })
 
 test("normalizes usage providers by filtering, deduplicating, and preserving an empty list", () => {
-  assert.deepEqual(normalizeUsageProviders(["cursor", "openai", "cursor", "unknown", 4]), ["cursor", "openai"])
+  assert.deepEqual(normalizeUsageProviders(["openrouter", "openai", "openrouter", "unknown", 4]), [
+    "openrouter",
+    "openai",
+  ])
+  // Ids oc no longer offers, such as an older settings file's "cursor", are dropped.
+  assert.deepEqual(normalizeUsageProviders(["cursor", "openai"]), ["openai"])
   assert.deepEqual(normalizeUsageProviders([]), [])
   assert.deepEqual(normalizeSidebarSettings({ usageProviders: [] }).usageProviders, [])
   assert.deepEqual(normalizeSidebarSettings({ usageProviders: ["openrouter", "openrouter", "nope"] }).usageProviders, [
@@ -1412,429 +1402,6 @@ test("a Claude pool with one live account reads as live even when another is cac
       assert.match(result.accounts[1].id ?? "", /claudeSecond$/i)
       assert.equal(result.accounts[0].usage.ok && result.accounts[0].usage.fiveHour.usedPercent, 1)
     }
-  } finally {
-    rmSync(root, { recursive: true, force: true })
-  }
-})
-
-const emptyAuthEnv = { OPENCODE_AUTH_CONTENT: "{}" }
-
-function fakeCursorJwt(sub: string): string {
-  const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url")
-  return `${encode({ alg: "none", typ: "JWT" })}.${encode({ sub, aud: "https://cursor.com", type: "session" })}.signature`
-}
-
-function cursorSummaryResponse(overrides: Record<string, unknown> = {}): Response {
-  return new Response(
-    JSON.stringify({
-      billingCycleStart: "2026-08-18T04:42:35.000Z",
-      billingCycleEnd: "2026-09-18T04:42:35.000Z",
-      membershipType: "pro",
-      isUnlimited: false,
-      individualUsage: { plan: { used: 28, limit: 2000, remaining: 1972, totalPercentUsed: 0.0566 } },
-      ...overrides,
-    }),
-    { status: 200 },
-  )
-}
-
-test("parses Cursor monthly usage with a pasted session cookie", async () => {
-  const jwt = fakeCursorJwt("auth0|user_test")
-  const missingDb = path.join(os.tmpdir(), "sidebar-cursor-missing-db", "state.vscdb")
-  let requestUrl = ""
-  let cookie = ""
-  const result = await probeCursorUsage({
-    env: emptyAuthEnv,
-    cursorDbPath: missingDb,
-    cursorSessionToken: `auth0|user_test::${jwt}`,
-    fetchImpl: async (url, init) => {
-      requestUrl = String(url)
-      cookie = String(new Headers(init?.headers).get("cookie"))
-      return cursorSummaryResponse()
-    },
-  })
-  assert.equal(result.ok, true)
-  assert.equal(requestUrl, "https://cursor.com/api/usage-summary")
-  assert.equal(cookie, `WorkosCursorSessionToken=auth0%7Cuser_test%3A%3A${jwt}`)
-  if (result.ok) {
-    assert.ok(Math.abs((result.monthly.usedPercent ?? 0) - 1.4) < 1e-9)
-    assert.equal(result.monthly.apiUsedPercent, null)
-    assert.match(result.monthly.resetAt ?? "", /9\/18\/26 ~/)
-    assert.equal(result.metadata?.accountSource, "cookie")
-  }
-})
-
-test("uses Cursor autoPercentUsed when used over limit would disagree", async () => {
-  const jwt = fakeCursorJwt("auth0|user_test")
-  const result = await probeCursorUsage({
-    env: emptyAuthEnv,
-    cursorDbPath: path.join(os.tmpdir(), "sidebar-cursor-missing-db", "state.vscdb"),
-    cursorSessionToken: `auth0|user_test::${jwt}`,
-    fetchImpl: async () =>
-      cursorSummaryResponse({
-        individualUsage: {
-          plan: {
-            used: 467,
-            limit: 2000,
-            remaining: 1533,
-            autoPercentUsed: 1.0377777777777777,
-            apiPercentUsed: 0,
-            totalPercentUsed: 0.9434343434343434,
-          },
-        },
-      }),
-  })
-  assert.equal(result.ok, true)
-  if (result.ok) {
-    assert.ok(Math.abs((result.monthly.usedPercent ?? 0) - 1.0377777777777777) < 0.0001)
-    assert.equal(result.monthly.apiUsedPercent, 0)
-  }
-})
-
-test("parses Cursor Other Models API percent independently", async () => {
-  const jwt = fakeCursorJwt("auth0|user_test")
-  const missingDb = path.join(os.tmpdir(), "sidebar-cursor-missing-db", "state.vscdb")
-  const result = await probeCursorUsage({
-    env: emptyAuthEnv,
-    cursorDbPath: missingDb,
-    cursorSessionToken: `auth0|user_test::${jwt}`,
-    fetchImpl: async () =>
-      cursorSummaryResponse({
-        individualUsage: {
-          plan: {
-            used: 467,
-            limit: 2000,
-            remaining: 1533,
-            autoPercentUsed: 13.4,
-            apiPercentUsed: 3.333,
-          },
-        },
-      }),
-  })
-  assert.equal(result.ok, true)
-  if (result.ok) {
-    assert.equal(result.monthly.usedPercent, 13.4)
-    assert.equal(result.monthly.apiUsedPercent, 3.333)
-  }
-  const omitted = await probeCursorUsage({
-    env: emptyAuthEnv,
-    cursorDbPath: missingDb,
-    cursorSessionToken: `auth0|user_test::${jwt}`,
-    fetchImpl: async () =>
-      cursorSummaryResponse({
-        individualUsage: { plan: { autoPercentUsed: 13 } },
-      }),
-  })
-  assert.equal(omitted.ok, true)
-  if (omitted.ok) {
-    assert.equal(omitted.monthly.usedPercent, 13)
-    assert.equal(omitted.monthly.apiUsedPercent, null)
-  }
-})
-
-test("builds a session cookie from a bare Cursor JWT", () => {
-  const jwt = fakeCursorJwt("auth0|user_test")
-  assert.equal(cursorSessionCookie(jwt), `auth0%7Cuser_test%3A%3A${jwt}`)
-  assert.equal(cursorSessionCookie(`auth0|user_test%3A%3A${jwt}`), `auth0%7Cuser_test%3A%3A${jwt}`)
-  assert.equal(cursorSessionCookie("not-a-jwt"), undefined)
-  assert.equal(cursorSessionCookie(""), undefined)
-})
-
-test("auto-reads the Cursor session token from state.vscdb", async (t) => {
-  if (process.platform === "win32") {
-    t.skip("Bun keeps node:sqlite database handles open on Windows during cleanup")
-    return
-  }
-  const root = mkdtempSync(path.join(os.tmpdir(), "sidebar-cursor-db-"))
-  try {
-    let sqlite: typeof import("node:sqlite")
-    try {
-      sqlite = await import("node:sqlite")
-    } catch {
-      t.skip("node:sqlite unavailable")
-      return
-    }
-    const dbPath = path.join(root, "state.vscdb")
-    const jwt = fakeCursorJwt("auth0|user_db")
-    const db = new sqlite.DatabaseSync(dbPath)
-    db.exec("CREATE TABLE ItemTable (key TEXT PRIMARY KEY, value TEXT)")
-    db.prepare("INSERT INTO ItemTable (key, value) VALUES (?, ?)").run("cursorAuth/accessToken", jwt)
-    db.close()
-    let cookie = ""
-    const result = await probeCursorUsage({
-      env: emptyAuthEnv,
-      cursorDbPath: dbPath,
-      fetchImpl: async (url, init) => {
-        cookie = String(new Headers(init?.headers).get("cookie"))
-        return cursorSummaryResponse()
-      },
-    })
-    assert.equal(result.ok, true)
-    assert.equal(cookie, `WorkosCursorSessionToken=auth0%7Cuser_db%3A%3A${jwt}`)
-    assert.equal(result.metadata?.accountSource, "desktop")
-  } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
-  }
-})
-
-test("prefers a pasted Cursor session token over the desktop app database", async (t) => {
-  if (process.platform === "win32") {
-    t.skip("Bun keeps node:sqlite database handles open on Windows during cleanup")
-    return
-  }
-  const root = mkdtempSync(path.join(os.tmpdir(), "sidebar-cursor-db-first-"))
-  try {
-    let sqlite: typeof import("node:sqlite")
-    try {
-      sqlite = await import("node:sqlite")
-    } catch {
-      t.skip("node:sqlite unavailable")
-      return
-    }
-    const dbPath = path.join(root, "state.vscdb")
-    const dbJwt = fakeCursorJwt("auth0|user_db")
-    const pasteJwt = fakeCursorJwt("auth0|user_paste")
-    const db = new sqlite.DatabaseSync(dbPath)
-    db.exec("CREATE TABLE ItemTable (key TEXT PRIMARY KEY, value TEXT)")
-    db.prepare("INSERT INTO ItemTable (key, value) VALUES (?, ?)").run("cursorAuth/accessToken", dbJwt)
-    db.close()
-    let cookie = ""
-    const result = await probeCursorUsage({
-      env: emptyAuthEnv,
-      cursorDbPath: dbPath,
-      cursorSessionToken: `auth0|user_paste::${pasteJwt}`,
-      fetchImpl: async (_url, init) => {
-        cookie = String(new Headers(init?.headers).get("cookie"))
-        return cursorSummaryResponse()
-      },
-    })
-    assert.equal(result.ok, true)
-    assert.equal(cookie, `WorkosCursorSessionToken=auth0%7Cuser_paste%3A%3A${pasteJwt}`)
-    assert.equal(result.metadata?.accountSource, "cookie")
-  } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
-  }
-})
-
-test("prefers OpenCode Cursor OAuth over desktop and pasted tokens", async () => {
-  const root = mkdtempSync(path.join(os.tmpdir(), "sidebar-cursor-oc-auth-"))
-  try {
-    const authPath = path.join(root, "auth.json")
-    const jwt = fakeCursorJwt("auth0|user_oc")
-    writeFileSync(
-      authPath,
-      JSON.stringify({ cursor: { type: "oauth", access: jwt, refresh: "refresh", expires: Date.now() + 60_000 } }),
-    )
-    let cookie = ""
-    const result = await probeCursorUsage({
-      authPath,
-      cursorDbPath: path.join(root, "missing", "state.vscdb"),
-      cursorSessionToken: `auth0|user_paste::${fakeCursorJwt("auth0|user_paste")}`,
-      fetchImpl: async (_url, init) => {
-        cookie = String(new Headers(init?.headers).get("cookie"))
-        return cursorSummaryResponse()
-      },
-    })
-    assert.equal(result.ok, true)
-    assert.equal(cookie, `WorkosCursorSessionToken=auth0%7Cuser_oc%3A%3A${jwt}`)
-    assert.equal(result.ok && result.metadata?.accountSource, "opencode")
-  } finally {
-    rmSync(root, { recursive: true, force: true })
-  }
-})
-
-test("does not fall back to desktop when configured OpenCode Cursor auth fails", async () => {
-  const root = mkdtempSync(path.join(os.tmpdir(), "sidebar-cursor-oc-fail-"))
-  try {
-    const authPath = path.join(root, "auth.json")
-    const jwt = fakeCursorJwt("auth0|user_oc")
-    writeFileSync(
-      authPath,
-      JSON.stringify({ cursor: { type: "oauth", access: jwt, refresh: "refresh", expires: Date.now() + 60_000 } }),
-    )
-    let called = false
-    const result = await probeCursorUsage({
-      authPath,
-      cursorSessionToken: `auth0|user_paste::${fakeCursorJwt("auth0|user_paste")}`,
-      fetchImpl: async () => {
-        called = true
-        return new Response("", { status: 401 })
-      },
-    })
-    assert.equal(called, true)
-    assert.deepEqual(result, {
-      ok: false,
-      reason: "reauthenticate",
-      metadata: { status: 401, accountSource: "opencode" },
-    })
-  } finally {
-    rmSync(root, { recursive: true, force: true })
-  }
-})
-
-test("treats crsr API keys in OpenCode auth as unavailable without desktop fallback", async () => {
-  const root = mkdtempSync(path.join(os.tmpdir(), "sidebar-cursor-crsr-"))
-  try {
-    const authPath = path.join(root, "auth.json")
-    writeFileSync(authPath, JSON.stringify({ cursor: { type: "api", key: "crsr_secret" } }))
-    const dbPath = path.join(root, "state.vscdb")
-    let called = false
-    const result = await probeCursorUsage({
-      authPath,
-      cursorDbPath: dbPath,
-      fetchImpl: async () => {
-        called = true
-        return cursorSummaryResponse()
-      },
-    })
-    assert.equal(called, false)
-    assert.deepEqual(result, { ok: false, reason: "need-token", metadata: { accountSource: "opencode" } })
-  } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
-  }
-})
-
-test("resolves the Cursor state database path per platform", () => {
-  assert.equal(
-    cursorDbPath({
-      platform: "win32",
-      env: { APPDATA: "C:\\Users\\test\\AppData\\Roaming" },
-      homeDir: "C:\\Users\\test",
-    }),
-    path.join("C:\\Users\\test\\AppData\\Roaming", "Cursor", "User", "globalStorage", "state.vscdb"),
-  )
-  assert.equal(
-    cursorDbPath({ platform: "darwin", env: {}, homeDir: "/Users/test" }),
-    path.join("/Users/test", "Library", "Application Support", "Cursor", "User", "globalStorage", "state.vscdb"),
-  )
-  assert.equal(
-    cursorDbPath({ platform: "linux", env: { XDG_CONFIG_HOME: "/tmp/config" }, homeDir: "/home/test" }),
-    path.join("/tmp/config", "Cursor", "User", "globalStorage", "state.vscdb"),
-  )
-})
-
-test("reports no Cursor credentials when none is available", async () => {
-  const root = mkdtempSync(path.join(os.tmpdir(), "sidebar-cursor-missing-"))
-  try {
-    const result = await probeCursorUsage({
-      env: emptyAuthEnv,
-      cursorDbPath: path.join(root, "missing", "state.vscdb"),
-      fetchImpl: async () => {
-        throw new Error("should not be called")
-      },
-    })
-    assert.deepEqual(result, { ok: false, reason: "no-credentials" })
-  } finally {
-    rmSync(root, { recursive: true, force: true })
-  }
-})
-
-test("treats an expired Cursor desktop login as no credentials without a request", async (t) => {
-  if (process.platform === "win32") {
-    t.skip("Bun keeps node:sqlite database handles open on Windows during cleanup")
-    return
-  }
-  const root = mkdtempSync(path.join(os.tmpdir(), "sidebar-cursor-expired-"))
-  try {
-    const sqlite = await import("node:sqlite")
-    const dbPath = path.join(root, "state.vscdb")
-    const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url")
-    const jwt = `${encode({ alg: "none" })}.${encode({ sub: "auth0|user_old", exp: 1_000 })}.signature`
-    const db = new sqlite.DatabaseSync(dbPath)
-    db.exec("CREATE TABLE ItemTable (key TEXT PRIMARY KEY, value TEXT)")
-    db.prepare("INSERT INTO ItemTable (key, value) VALUES (?, ?)").run("cursorAuth/accessToken", jwt)
-    db.close()
-    const result = await probeCursorUsage({
-      env: emptyAuthEnv,
-      cursorDbPath: dbPath,
-      nowMs: 2_000_000,
-      fetchImpl: async () => {
-        throw new Error("should not be called")
-      },
-    })
-    assert.deepEqual(result, { ok: false, reason: "no-credentials" })
-  } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
-  }
-})
-
-test("requires a fresh Cursor session token for unauthorized requests", async () => {
-  const jwt = fakeCursorJwt("auth0|user_test")
-  const result = await probeCursorUsage({
-    env: emptyAuthEnv,
-    cursorDbPath: path.join(os.tmpdir(), "sidebar-cursor-missing-db", "state.vscdb"),
-    cursorSessionToken: `auth0|user_test::${jwt}`,
-    fetchImpl: async () => new Response("", { status: 401 }),
-  })
-  assert.equal(result.ok, false)
-  if (!result.ok) {
-    assert.equal(result.reason, "reauthenticate")
-    assert.equal(result.metadata?.status, 401)
-  }
-})
-
-test("returns a neutral state for failed Cursor usage requests", async () => {
-  const jwt = fakeCursorJwt("auth0|user_test")
-  const missingDb = path.join(os.tmpdir(), "sidebar-cursor-missing-db", "state.vscdb")
-  const failed = await probeCursorUsage({
-    env: emptyAuthEnv,
-    cursorDbPath: missingDb,
-    cursorSessionToken: `auth0|user_test::${jwt}`,
-    fetchImpl: async () => new Response("", { status: 503 }),
-  })
-  assert.equal(failed.ok, false)
-  if (!failed.ok) assert.equal(failed.metadata?.status, 503)
-  const malformed = await probeCursorUsage({
-    env: emptyAuthEnv,
-    cursorDbPath: missingDb,
-    cursorSessionToken: `auth0|user_test::${jwt}`,
-    fetchImpl: async () =>
-      new Response(JSON.stringify({ billingCycleEnd: "2026-09-18T04:42:35.000Z" }), { status: 200 }),
-  })
-  assert.deepEqual(malformed, { ok: false })
-})
-
-test("never uses the Cursor billing cycle start as the reset", async () => {
-  const jwt = fakeCursorJwt("auth0|user_test")
-  const result = await probeCursorUsage({
-    env: emptyAuthEnv,
-    cursorDbPath: path.join(os.tmpdir(), "sidebar-cursor-missing-db", "state.vscdb"),
-    cursorSessionToken: `auth0|user_test::${jwt}`,
-    fetchImpl: async () => cursorSummaryResponse({ billingCycleEnd: undefined }),
-  })
-  assert.deepEqual(result, { ok: false })
-})
-
-test("shows an unlimited Cursor plan with its reset date", async () => {
-  const jwt = fakeCursorJwt("auth0|user_test")
-  const result = await probeCursorUsage({
-    env: emptyAuthEnv,
-    cursorDbPath: path.join(os.tmpdir(), "sidebar-cursor-missing-db", "state.vscdb"),
-    cursorSessionToken: `auth0|user_test::${jwt}`,
-    fetchImpl: async () => cursorSummaryResponse({ isUnlimited: true }),
-  })
-  assert.equal(result.ok, true)
-  if (result.ok) {
-    assert.equal(result.monthly.usedPercent, null)
-    assert.equal(result.monthly.apiUsedPercent, null)
-    assert.match(result.monthly.resetAt ?? "", /9\/18\/26 ~/)
-  }
-})
-
-test("persists a Cursor session token in its own owner-only file", () => {
-  const root = mkdtempSync(path.join(os.tmpdir(), "sidebar-cursor-token-"))
-  try {
-    const secretPath = cursorSessionSecretPath(root)
-    assert.equal(readCursorSessionToken(secretPath), undefined)
-    writeCursorSessionToken("  auth0|user_test::eyJ.eyJ.x  ", secretPath)
-    assert.equal(readFileSync(secretPath, "utf8").trim(), "auth0|user_test::eyJ.eyJ.x")
-    assert.equal(readCursorSessionToken(secretPath), "auth0|user_test::eyJ.eyJ.x")
-    if (process.platform !== "win32") assert.equal(statSync(secretPath).mode & 0o777, 0o600)
-    writeCursorSessionToken("next-token", secretPath)
-    assert.equal(readCursorSessionToken(secretPath), "next-token")
-    clearCursorSessionToken(secretPath)
-    assert.equal(readCursorSessionToken(secretPath), undefined)
-    assert.equal(existsSync(secretPath), false)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

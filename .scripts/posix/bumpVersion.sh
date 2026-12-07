@@ -1,5 +1,5 @@
 #!/bin/sh
-# POSIX port of ../bumpVersion.ps1 for the shellbench A/B (docs/dev/shellBenchPlan.md, Test 2).
+# POSIX port of ../bumpVersion.ps1 for the shellbench A/B (docs/dev/shellBenchReport.md).
 # The ps1 stays the source of truth. Usage: bumpVersion.sh [--reroll-tag]
 set -eu
 . "$(dirname -- "$0")/scriptHelper.sh"

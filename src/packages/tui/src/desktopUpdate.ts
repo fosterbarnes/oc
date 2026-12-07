@@ -70,11 +70,7 @@ export function scriptError(output: string) {
     ?.slice(SCRIPT_ERROR_PREFIX.length)
 }
 
-export function parseDesktopCheckOutput(
-  output: string,
-  label = "Claude Desktop",
-  extraMessages: string[] = [],
-): DesktopCheckParse {
+export function parseDesktopCheckOutput(output: string, label = "Claude Desktop"): DesktopCheckParse {
   const lines = nonEmptyLines(output)
   for (const line of lines) {
     const match = line.match(/^UPDATE\s+(\S+)\s+(\S+)\s*$/)
@@ -94,9 +90,6 @@ export function parseDesktopCheckOutput(
   const notInstalled = `${label} not installed`
   for (const line of lines) {
     if (line.includes(notInstalled)) return { ok: false, message: notInstalled, notInstalled: true }
-    for (const message of extraMessages) {
-      if (line.includes(message)) return { ok: false, message }
-    }
   }
   return {
     ok: false,
@@ -252,7 +245,6 @@ export async function runDesktopCheck(input: {
   key: string
   label: string
   script: string
-  extraMessages?: string[]
 }): Promise<DesktopCheckResult> {
   if (inflight.has(input.key)) {
     return { ok: false, alreadyRunning: true, message: `${input.label} check already running` }
@@ -267,7 +259,7 @@ export async function runDesktopCheck(input: {
         message: `Failed to check ${input.label}: ${failureDetail(result)}`,
       }
     }
-    const parsed = parseDesktopCheckOutput(result.output, input.label, input.extraMessages)
+    const parsed = parseDesktopCheckOutput(result.output, input.label)
     if (!parsed.ok) {
       const message = `Failed to check ${input.label}: ${parsed.message}`
       return parsed.notInstalled

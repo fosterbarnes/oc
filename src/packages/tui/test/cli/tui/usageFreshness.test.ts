@@ -9,7 +9,6 @@ import {
   updateClaudeSnapshot,
   type ClaudeCodeUsage,
 } from "../../../src/routes/session/sidebar-tools/usage/claude"
-import { probeCursorUsage } from "../../../src/routes/session/sidebar-tools/usage/cursor"
 import { formatUsagePercent } from "../../../src/routes/session/sidebar-tools/usage/format"
 import { probeOpenAIUsage, type OpenAIUsage } from "../../../src/routes/session/sidebar-tools/usage/probes"
 import { usageProviderForModel } from "../../../src/routes/session/sidebar-tools/usage/providers"
@@ -36,7 +35,7 @@ test("sidebar precision follows the displayed used or remaining value", () => {
 })
 
 test("finished-message provider mapping ignores unknown and inherited names", () => {
-  for (const provider of ["openai", "claude-code", "opencode-go", "openrouter", "cursor"] as const)
+  for (const provider of ["openai", "claude-code", "opencode-go", "openrouter"] as const)
     expect(usageProviderForModel(provider)).toBe(provider)
   expect(usageProviderForModel("claude-code-work")).toBe("claude-code")
   expect(usageProviderForModel("anthropic")).toBeUndefined()
@@ -461,28 +460,6 @@ test("fractional OAuth utilization stays percent and equal Claude basenames have
   } finally {
     await rm(directory, { recursive: true, force: true })
   }
-})
-
-test("fractional Cursor percentages below one are not mistaken for fractions of a quota", async () => {
-  const jwt = [
-    Buffer.from('{"alg":"none"}').toString("base64url"),
-    Buffer.from('{"sub":"usage-test"}').toString("base64url"),
-    "signature",
-  ].join(".")
-  const result = await probeCursorUsage({
-    env: { OPENCODE_AUTH_CONTENT: "{}" },
-    cursorSessionToken: jwt,
-    nowMs: 100,
-    fetchImpl: async () =>
-      Response.json({
-        billingCycleEnd: "2026-11-01T00:00:00Z",
-        individualUsage: {
-          plan: { autoPercentUsed: 0.5, apiPercentUsed: 0.25 },
-        },
-      }),
-  })
-  expect(result.ok && result.monthly.usedPercent).toBe(0.5)
-  expect(result.ok && result.monthly.apiUsedPercent).toBe(0.25)
 })
 
 test("usage Retry-After accepts dates and rejects malformed values without inventing a deadline", async () => {

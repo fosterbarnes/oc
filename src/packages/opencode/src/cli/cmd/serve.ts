@@ -3,7 +3,6 @@ import { effectCmd } from "../effect-cmd"
 import { withNetworkOptions, resolveNetworkOptions } from "../network"
 import { Flag } from "@opencode-ai/core/flag/flag"
 import { ServerLifecycle } from "@/server/lifecycle"
-import { stopCursorProxy } from "@/provider/cursor/runtime"
 import { CuaDriver } from "@/tool/cuaDriver"
 import fs from "node:fs/promises"
 import path from "node:path"
@@ -79,7 +78,6 @@ export function stopAndExit(
     restart && resident ? markResidentRestart({ hostname: server.hostname, port: server.port }) : Promise.resolve()
   return prepare
     .then(() => server.stop(true))
-    .then(() => stopCursorProxy())
     .then(() => CuaDriver.stopCuaDriver())
     .then(() => (resident && shouldClearResidentState(restart) ? clearResidentStateForRestart() : undefined))
     .then(() => (restart ? restartProcess() : undefined))

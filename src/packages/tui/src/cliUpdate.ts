@@ -5,7 +5,6 @@ import path from "node:path"
 import stripAnsi from "strip-ansi"
 import { which } from "@opencode-ai/core/util/which"
 
-export const CURSOR_CLI_INSTALL_URL = "https://cursor.com/docs/cli/installation"
 export const CODEX_CLI_INSTALL_HINT = "npm install -g @openai/codex"
 export const UPDATE_ARG = "update"
 
@@ -163,44 +162,12 @@ export function errorText(cause: unknown) {
   return cause instanceof Error ? cause.message : String(cause)
 }
 
-function mentionsCursor(text: string) {
-  return /cursor/i.test(text)
-}
-
-function launcherName(executable: string) {
-  return path.parse(executable).name.toLowerCase()
-}
-
 // `codex-cli 0.149.0` -> `0.149.0`, `2.1.4 (Claude Code)` -> `2.1.4`: the first word with a digit.
 export async function probeCliVersion(executable: string) {
   const result = await runCliCommand(executable, ["--version"])
   if (!result.ok) return
   const line = firstLineOf(result.output)
   return line.match(/\S*\d\S*/)?.[0] ?? (line || undefined)
-}
-
-async function identifyCursorAgent(executable: string) {
-  const about = await runCliCommand(executable, ["about"])
-  if (mentionsCursor(about.output)) return
-  const version = await runCliCommand(executable, ["--version"])
-  if (mentionsCursor(version.output)) return
-  return "PATH agent is not the Cursor CLI"
-}
-
-export async function resolveCursorCli(
-  env: NodeJS.ProcessEnv = process.env,
-): Promise<{ executable: string } | { error: string; notInstalled?: true }> {
-  const cursorAgent = which("cursor-agent", env)
-  if (cursorAgent) return { executable: cursorAgent }
-  const agent = which("agent", env)
-  if (!agent) {
-    return { error: `Cursor CLI not found. Install it from ${CURSOR_CLI_INSTALL_URL}`, notInstalled: true }
-  }
-  if (launcherName(agent) === "agent") {
-    const mismatch = await identifyCursorAgent(agent)
-    if (mismatch) return { error: mismatch }
-  }
-  return { executable: agent }
 }
 
 export type CliUpdateResult = { ok: boolean; alreadyRunning: boolean; message: string; versions?: string }

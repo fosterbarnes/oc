@@ -40,7 +40,6 @@ gets an ID. Dev and stable side by side is a check on the dev PC, not a VM row.
 |---|---|---|
 | X5 | Sign in to Claude Code (`claude auth login`), pick a Claude model | Reply streams; sidebar usage shows one Claude account |
 | - | `/connect` an API-key provider, pick its model | Reply streams |
-| - | Optional: pick a Cursor model, sign in through the browser | Reply streams |
 
 ## 4. Core loop
 

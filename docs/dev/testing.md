@@ -16,6 +16,31 @@ The general rules (no mocks, run from package dirs, probes) are in `AGENTS.md` "
 - Pane cleanup may stop only processes the test started: anchor on the mux server's CIM creation time recorded at spawn, walk descendants whose creation is no earlier than their live parent, recheck each identity before stopping, compare CIM to CIM. Never `taskkill /T` or PID-only trees (reused PIDs reached unrelated processes). If identity cannot be proven, leave processes and fail loudly.
 - Every new Claude-provider feature gets a fake-model scenario, plus a pane check when it changes what the TUI shows.
 
+## Adding a committed test
+
+All must hold:
+
+- It guards a bug that really happened, or a contract the user cares about:
+  data or file safety, parsing and file formats, security, usage spend, process cleanup.
+- It checks behavior through the public entry point: return value, file on disk,
+  exit code, HTTP response, rendered screen state.
+- It would fail on the code before the change. Say why in one line.
+- It uses inputs the real caller sends.
+- It goes in the nearest existing test file, one test per bug.
+
+## When an existing test fails
+
+Classify it before editing:
+
+| Verdict | Meaning | Action |
+| --- | --- | --- |
+| regression | The code broke behavior the test rightly guards | Fix the code |
+| intended change | The test pinned behavior the user asked to change | Update the assertion; report it |
+| change detector | Fails on wording, a rename, or a refactor; behavior unchanged | Rewrite it to check behavior, or delete it; report it |
+| known failure | Listed in "Known failures" below | Leave it |
+
+Never change an expected value only to make a test pass.
+
 ## Known failures
 
 The one list of tests that fail today and are not fixed. Remove an entry in the change that fixes it.

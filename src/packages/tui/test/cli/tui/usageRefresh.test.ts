@@ -12,7 +12,9 @@ function clock() {
       timers.set(++id, { at: now + delay, callback })
       return id
     },
-    cancel(handle: unknown) { timers.delete(handle as number) },
+    cancel(handle: unknown) {
+      timers.delete(handle as number)
+    },
     advance(ms: number) {
       now += ms
       for (const [key, timer] of [...timers]) {
@@ -25,7 +27,9 @@ function clock() {
   }
 }
 
-const flush = async () => { for (let i = 0; i < 5; i++) await Promise.resolve() }
+const flush = async () => {
+  for (let i = 0; i < 5; i++) await Promise.resolve()
+}
 
 test("usage refresh queues one completion behind an in-flight probe, independently per provider", async () => {
   const time = clock()
@@ -33,23 +37,25 @@ test("usage refresh queues one completion behind an in-flight probe, independent
   let finish: ((value: { ok: boolean }) => void) | undefined
   const scheduler = createUsageRefresh({
     ...time,
-    providers: () => ["openai", "cursor"],
+    providers: () => ["openai", "opencode-go"],
     active: () => false,
     refresh: async (provider) => {
       calls.push(provider)
-      if (provider === "cursor") return { ok: true }
-      return new Promise<{ ok: boolean }>((resolve) => { finish = resolve })
+      if (provider === "opencode-go") return { ok: true }
+      return new Promise<{ ok: boolean }>((resolve) => {
+        finish = resolve
+      })
     },
   })
   scheduler.request(["openai"])
   scheduler.request(["openai"])
   scheduler.request(["openai"])
-  scheduler.request(["cursor"])
-  expect(calls).toEqual(["openai", "cursor"])
+  scheduler.request(["opencode-go"])
+  expect(calls).toEqual(["openai", "opencode-go"])
   time.advance(6_000)
   finish?.({ ok: true })
   await flush()
-  expect(calls).toEqual(["openai", "cursor", "openai"])
+  expect(calls).toEqual(["openai", "opencode-go", "openai"])
   finish?.({ ok: true })
   await flush()
   scheduler.dispose()
@@ -63,7 +69,7 @@ test("usage refresh retains a throttled completion and obeys Retry-After despite
     ...time,
     providers: () => ["openai"],
     active: () => true,
-    refresh: async () => ++count === 1 ? { ok: false, retryAt: 60_000 } : { ok: true },
+    refresh: async () => (++count === 1 ? { ok: false, retryAt: 60_000 } : { ok: true }),
   })
   scheduler.request()
   await flush()
@@ -87,13 +93,16 @@ test("usage refresh retains a throttled completion and obeys Retry-After despite
 test("usage refresh adjusts active polling and cancels hidden providers and disposal", async () => {
   const time = clock()
   let active = false
-  let providers: UsageProviderId[] = ["cursor", "claude-code"]
+  let providers: UsageProviderId[] = ["opencode-go", "claude-code"]
   const calls: UsageProviderId[] = []
   const scheduler = createUsageRefresh({
     ...time,
     providers: () => providers,
     active: () => active,
-    refresh: async (provider) => { calls.push(provider); return { ok: true } },
+    refresh: async (provider) => {
+      calls.push(provider)
+      return { ok: true }
+    },
   })
   scheduler.request()
   await flush()
@@ -101,12 +110,12 @@ test("usage refresh adjusts active polling and cancels hidden providers and disp
   scheduler.reconcile()
   time.advance(30_000)
   await flush()
-  expect(calls).toEqual(["cursor", "claude-code", "cursor"])
+  expect(calls).toEqual(["opencode-go", "claude-code", "opencode-go"])
   providers = ["claude-code"]
   scheduler.reconcile()
   time.advance(150_000)
   await flush()
-  expect(calls).toEqual(["cursor", "claude-code", "cursor", "claude-code"])
+  expect(calls).toEqual(["opencode-go", "claude-code", "opencode-go", "claude-code"])
   scheduler.dispose()
   time.advance(1_000_000)
   expect(calls).toHaveLength(4)

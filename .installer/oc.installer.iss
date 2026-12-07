@@ -69,7 +69,6 @@ Name: desktopicon; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm
 ; oc.exe and opencode.exe stay adjacent so the solid stream finds their shared runtime.
 Source: "{#OcBin}\oc.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#NativeBin}\opencode.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#OcBin}\cursor-runtime\*"; DestDir: "{app}\cursor-runtime"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; ocSetup.exe plus the WPF native DLLs published next to it.
 Source: "{#OcSetupDir}\*"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#LicenseFile}"; DestDir: "{app}"; Flags: ignoreversion
@@ -85,6 +84,8 @@ Filename: "{app}\ocSetup.exe"; Description: "Set up dependencies"; Flags: postin
 ; The Start menu shortcut's name before v0.2.303; upgrades would otherwise keep it beside the new one.
 [InstallDelete]
 Type: files; Name: "{autoprograms}\oc dependencies.lnk"
+; Older installs put the removed Cursor relay here.
+Type: filesandordirs; Name: "{app}\cursor-runtime"
 
 ; Tools ocSetup puts next to oc.exe (dependencies.ts ocInstallDir).
 [UninstallDelete]

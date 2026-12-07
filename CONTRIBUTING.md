@@ -8,7 +8,7 @@ Windows and macOS (Linux planned) with the features described in the [README](RE
 Good fits:
 
 - Bug fixes, especially Windows-specific ones
-- Fixes to the Claude Code or Cursor providers
+- Fixes to the Claude Code provider
 - Improvements to existing oc features (sidebar, session list, launcher, revive)
 - Documentation fixes
 
@@ -42,12 +42,10 @@ Windows or `~/.local/bin` on macOS, and stops running oc processes.
 
 Where things are:
 
-- `src/packages/opencode`: CLI, server, sessions, providers (`src/provider/claude-code`,
-  `src/provider/cursor`), oc launcher (`src/config/oc.ts`, `resident.ts`, `reviveHost.ts`,
-  `src/cli/cmd/oc.ts`)
+- `src/packages/opencode`: CLI, server, sessions, providers (`src/provider/claude-code`), oc
+  launcher (`src/config/oc.ts`, `resident.ts`, `reviveHost.ts`, `src/cli/cmd/oc.ts`)
 - `src/packages/tui`: the terminal UI, including the sidebar (`src/routes/session/sidebar-tools`)
 - `src/packages/core`: shared services, config schema, database
-- `src/packages/cursor-runtime`: the Node relay for Cursor
 - `.scripts`: PowerShell build, test, install, release, and sync scripts
 
 [FORK.md](FORK.md) lists every oc feature and how complete it is.

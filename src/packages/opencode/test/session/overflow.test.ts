@@ -67,11 +67,11 @@ describe("overflow overLimit", () => {
     expect(overLimit({ cfg, tokens: tokens(150), model: claude })).toBe(true)
   })
 
-  test("overLimit applies to cursor and other providers", () => {
+  test("overLimit applies to openrouter and other providers", () => {
     const cfg = { compaction: { limit: { tokens: 100, action: "handoff" as const } } } as ConfigV1.Info
-    expect(overLimit({ cfg, tokens: tokens(150), model: model("cursor") })).toBe(true)
+    expect(overLimit({ cfg, tokens: tokens(150), model: model("openrouter") })).toBe(true)
     expect(overLimit({ cfg, tokens: tokens(150), model: model("openai") })).toBe(true)
-    expect(overLimit({ cfg, tokens: tokens(50), model: model("cursor") })).toBe(false)
+    expect(overLimit({ cfg, tokens: tokens(50), model: model("openrouter") })).toBe(false)
   })
 
   test("caps the threshold at usable context so small models fire first", () => {
@@ -103,27 +103,29 @@ describe("overflow resolveLimit per provider", () => {
   })
 
   test("context limit of 0 never fires, even with a provider entry", () => {
-    const cfg = { compaction: { limit: { providers: { cursor: { tokens: 100 } } } } } as ConfigV1.Info
-    expect(overLimit({ cfg, tokens: tokens(150), model: model("cursor", { context: 0 }) })).toBe(false)
+    const cfg = { compaction: { limit: { providers: { openrouter: { tokens: 100 } } } } } as ConfigV1.Info
+    expect(overLimit({ cfg, tokens: tokens(150), model: model("openrouter", { context: 0 }) })).toBe(false)
   })
 
   test("global-only limit applies to every provider with compact and the given tokens", () => {
     const cfg = { compaction: { limit: { tokens: 100 } } } as ConfigV1.Info
-    expect(resolveLimit(cfg, "cursor")).toEqual({ action: "compact", tokens: 100 })
+    expect(resolveLimit(cfg, "openrouter")).toEqual({ action: "compact", tokens: 100 })
     expect(resolveLimit(cfg, "claude-code-work")).toEqual({ action: "compact", tokens: 100 })
   })
 
   test("provider entry alone enables only that provider, with defaults for missing fields", () => {
-    const cfg = { compaction: { limit: { providers: { cursor: { tokens: 100 } } } } } as ConfigV1.Info
-    expect(resolveLimit(cfg, "cursor")).toEqual({ action: "compact", tokens: 100 })
-    expect(overLimit({ cfg, tokens: tokens(150), model: model("cursor") })).toBe(true)
+    const cfg = { compaction: { limit: { providers: { openrouter: { tokens: 100 } } } } } as ConfigV1.Info
+    expect(resolveLimit(cfg, "openrouter")).toEqual({ action: "compact", tokens: 100 })
+    expect(overLimit({ cfg, tokens: tokens(150), model: model("openrouter") })).toBe(true)
     expect(resolveLimit(cfg, "openai")).toBeUndefined()
     expect(overLimit({ cfg, tokens: tokens(150), model: model("openai") })).toBe(false)
   })
 
   test("provider-only action without tokens uses the default token threshold", () => {
-    const cfg = { compaction: { limit: { providers: { cursor: { action: "handoff" as const } } } } } as ConfigV1.Info
-    expect(resolveLimit(cfg, "cursor")).toEqual({ action: "handoff", tokens: DEFAULT_LIMIT_TOKENS })
+    const cfg = {
+      compaction: { limit: { providers: { openrouter: { action: "handoff" as const } } } },
+    } as ConfigV1.Info
+    expect(resolveLimit(cfg, "openrouter")).toEqual({ action: "handoff", tokens: DEFAULT_LIMIT_TOKENS })
   })
 
   test("an empty providers object alone enables nothing", () => {
@@ -134,21 +136,21 @@ describe("overflow resolveLimit per provider", () => {
   test("provider off beats a global handoff; other providers keep the global action", () => {
     const cfg = {
       compaction: {
-        limit: { tokens: 100, action: "handoff" as const, providers: { cursor: { action: "off" as const } } },
+        limit: { tokens: 100, action: "handoff" as const, providers: { openrouter: { action: "off" as const } } },
       },
     } as ConfigV1.Info
-    expect(limitAction(cfg, "cursor")).toBe("off")
-    expect(overLimit({ cfg, tokens: tokens(150), model: model("cursor") })).toBe(false)
+    expect(limitAction(cfg, "openrouter")).toBe("off")
+    expect(overLimit({ cfg, tokens: tokens(150), model: model("openrouter") })).toBe(false)
     expect(limitAction(cfg, "openai")).toBe("handoff")
     expect(overLimit({ cfg, tokens: tokens(150), model: model("openai") })).toBe(true)
   })
 
   test("per-field precedence: provider fields win, missing provider fields fall back to global", () => {
     const cfg = {
-      compaction: { limit: { tokens: 100, action: "handoff" as const, providers: { cursor: { tokens: 150 } } } },
+      compaction: { limit: { tokens: 100, action: "handoff" as const, providers: { openrouter: { tokens: 150 } } } },
     } as ConfigV1.Info
-    expect(resolveLimit(cfg, "cursor")).toEqual({ action: "handoff", tokens: 150 })
-    expect(overLimit({ cfg, tokens: tokens(120), model: model("cursor") })).toBe(false)
+    expect(resolveLimit(cfg, "openrouter")).toEqual({ action: "handoff", tokens: 150 })
+    expect(overLimit({ cfg, tokens: tokens(120), model: model("openrouter") })).toBe(false)
     expect(overLimit({ cfg, tokens: tokens(120), model: model("openai") })).toBe(true)
   })
 
@@ -164,10 +166,10 @@ describe("overflow resolveLimit per provider", () => {
     } as ConfigV1.Info
     expect(limitProviderKey("claude-code-work")).toBe("claude-code")
     expect(limitProviderKey("claude-code")).toBe("claude-code")
-    expect(limitProviderKey("cursor")).toBe("cursor")
+    expect(limitProviderKey("openrouter")).toBe("openrouter")
     expect(limitAction(cfg, "claude-code-work")).toBe("handoff")
     expect(overLimit({ cfg, tokens: tokens(150), model: model("claude-code-work") })).toBe(true)
-    expect(overLimit({ cfg, tokens: tokens(150), model: model("cursor") })).toBe(false)
+    expect(overLimit({ cfg, tokens: tokens(150), model: model("openrouter") })).toBe(false)
   })
 })
 

@@ -1,7 +1,7 @@
 #!/bin/sh
 # POSIX port of the single-package path of ../test.ps1 for the shellbench A/B
-# (docs/dev/shellBenchPlan.md, Test 3). test.ps1 stays the source of truth and the only runner for
-# categories, -All, -List, several packages at once, and provider packages.
+# (docs/dev/shellBenchReport.md). test.ps1 stays the source of truth and the only runner for
+# categories, -All, -List, and several packages at once.
 set -eu
 . "$(dirname -- "$0")/scriptHelper.sh"
 
@@ -31,7 +31,6 @@ fi
 # Same list as $unit in test.ps1; keep them in step.
 case $package in
     cli | client | codemode | core | effect-drizzle-sqlite | http-recorder | httpapi-codegen | llm | opencode | protocol | schema | sdk/js | tui) ;;
-    cursor-runtime) fail 'cursor-runtime runs under node --test: use test.ps1.' ;;
     *) fail "Unknown package: $package. Use test.ps1 -List." ;;
 esac
 

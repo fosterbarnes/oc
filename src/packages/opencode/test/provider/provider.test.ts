@@ -394,7 +394,6 @@ it.instance(
     expect(error).toBeInstanceOf(Provider.NoProvidersError)
     expect(error._tag).toBe("ProviderNoProvidersError")
     const providers = yield* list
-    expect(providers[ProviderV2.ID.make("cursor")]).toBeUndefined()
     expect(Object.keys(providers).length).toBe(0)
   }),
   { config: { enabled_providers: [] } },
@@ -697,7 +696,6 @@ it.instance(
     yield* set("ANTHROPIC_API_KEY", "test-api-key")
     yield* set("OPENAI_API_KEY", "test-openai-key")
     const providers = yield* list
-    expect(providers[ProviderV2.ID.make("cursor")]).toBeUndefined()
     expect(Object.keys(providers).length).toBe(0)
   }),
   { config: { enabled_providers: [] } },

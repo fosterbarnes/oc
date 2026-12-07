@@ -284,8 +284,13 @@ describe.skipIf(process.env.OC_PERF_PROBE !== "1" || process.platform !== "win32
                           sendLog.push(
                             JSON.stringify({
                               time: Date.now(),
-                              chars: (delta?.content ?? delta?.reasoning_content ?? delta?.text ?? delta?.thinking ?? "")
-                                .length,
+                              chars: (
+                                delta?.content ??
+                                delta?.reasoning_content ??
+                                delta?.text ??
+                                delta?.thinking ??
+                                ""
+                              ).length,
                             }),
                           )
                         }
@@ -365,7 +370,7 @@ describe.skipIf(process.env.OC_PERF_PROBE !== "1" || process.platform !== "win32
             ? {
                 OPENCODE_DB: `${home}/opencode.db`,
                 // Real models select through `--model` only: with OPENCODE_CONFIG_CONTENT set, the
-                // served provider list lost Cursor and most OpenCode models.
+                // served provider list lost most OpenCode models.
                 ...(!realModel && {
                   OPENCODE_CONFIG_CONTENT: JSON.stringify({
                     ...testProviderConfig(`http://127.0.0.1:${proxy.port}/v1`),
@@ -382,29 +387,29 @@ describe.skipIf(process.env.OC_PERF_PROBE !== "1" || process.platform !== "win32
                 ...(smooth && { OPENCODE_TUI_CONFIG: `${runDir}/tui.json` }),
               }
             : {
-            ...isolatedEnv(home, JSON.stringify(config)),
-            ...claudeEnv(home, claudeStream ? `http://127.0.0.1:${proxy.port}/v1` : fixture.llm.url),
-            USERPROFILE: home,
-            APPDATA: `${home}/AppData/Roaming`,
-            LOCALAPPDATA: `${home}/AppData/Local`,
-            OPENCODE_DB: `${home}/opencode.db`,
-            XDG_RUNTIME_DIR: `${home}/runtime`,
-            OPENCODE_SHOW_TTFD: "1",
-            OC_AUTO_RENAME: "0",
-            OC_FLAVOR: "native",
-            OPENCODE_DISABLE_CONFIG_INSTALL: "1",
-            OPENCODE_SERVER_PASSWORD: "",
-            OPENCODE_SERVER_USERNAME: "",
-            ...(memoryProbe && { OC_PERF_LOG_DIR: runDir, OC_PERF_INJECT_PRELOAD: "1" }),
-            ...(selected === "P4" && { OC_PERF_LOG_DIR: runDir, OC_PERF_SPINNER: "1" }),
-            ...(selected === "P6" && { OC_PERF_LOG_DIR: runDir, OC_PERF_EVENTS: "1" }),
-            ...(selected === "P10" && {
-              OC_PERF_LOG_DIR: runDir,
-              OC_PERF_STREAM: "1",
-              ...(smooth && { OPENCODE_TUI_CONFIG: `${runDir}/tui.json` }),
-            }),
-            ...(selected === "P7" && { OC_PERF_LOG_DIR: runDir, OC_PERF_GIT: "1", OC_PERF_INJECT_PRELOAD: "1" }),
-          }
+                ...isolatedEnv(home, JSON.stringify(config)),
+                ...claudeEnv(home, claudeStream ? `http://127.0.0.1:${proxy.port}/v1` : fixture.llm.url),
+                USERPROFILE: home,
+                APPDATA: `${home}/AppData/Roaming`,
+                LOCALAPPDATA: `${home}/AppData/Local`,
+                OPENCODE_DB: `${home}/opencode.db`,
+                XDG_RUNTIME_DIR: `${home}/runtime`,
+                OPENCODE_SHOW_TTFD: "1",
+                OC_AUTO_RENAME: "0",
+                OC_FLAVOR: "native",
+                OPENCODE_DISABLE_CONFIG_INSTALL: "1",
+                OPENCODE_SERVER_PASSWORD: "",
+                OPENCODE_SERVER_USERNAME: "",
+                ...(memoryProbe && { OC_PERF_LOG_DIR: runDir, OC_PERF_INJECT_PRELOAD: "1" }),
+                ...(selected === "P4" && { OC_PERF_LOG_DIR: runDir, OC_PERF_SPINNER: "1" }),
+                ...(selected === "P6" && { OC_PERF_LOG_DIR: runDir, OC_PERF_EVENTS: "1" }),
+                ...(selected === "P10" && {
+                  OC_PERF_LOG_DIR: runDir,
+                  OC_PERF_STREAM: "1",
+                  ...(smooth && { OPENCODE_TUI_CONFIG: `${runDir}/tui.json` }),
+                }),
+                ...(selected === "P7" && { OC_PERF_LOG_DIR: runDir, OC_PERF_GIT: "1", OC_PERF_INJECT_PRELOAD: "1" }),
+              }
           const cliEnv = {
             ...Object.fromEntries(
               Object.entries(hostEnv()).filter(
@@ -446,13 +451,16 @@ describe.skipIf(process.env.OC_PERF_PROBE !== "1" || process.platform !== "win32
           const attachUrl = yield* Effect.gen(function* () {
             if (!realModel || process.env.OC_PERF_P11_ATTACH !== "1") return undefined
             const port = 41000 + Math.floor(Math.random() * 1000)
-            const server = Bun.spawn(["bun", "run", "--cwd", opencodeRoot, "src/index.ts", "serve", "--port", String(port)], {
-              env: Object.fromEntries(Object.entries(cliEnv).filter(([key]) => !key.startsWith("WEZTERM_"))),
-              cwd: project,
-              stdout: Bun.file(`${runDir}/serve.stdout.log`),
-              stderr: Bun.file(`${runDir}/serve.stderr.log`),
-              stdin: "ignore",
-            })
+            const server = Bun.spawn(
+              ["bun", "run", "--cwd", opencodeRoot, "src/index.ts", "serve", "--port", String(port)],
+              {
+                env: Object.fromEntries(Object.entries(cliEnv).filter(([key]) => !key.startsWith("WEZTERM_"))),
+                cwd: project,
+                stdout: Bun.file(`${runDir}/serve.stdout.log`),
+                stderr: Bun.file(`${runDir}/serve.stderr.log`),
+                stdin: "ignore",
+              },
+            )
             const created = yield* Effect.promise(async () => {
               const parsed = JSON.parse(await ps(["-RootId", String(server.pid)]))
               const rows: Row[] = Array.isArray(parsed) ? parsed : [parsed]
@@ -475,7 +483,8 @@ describe.skipIf(process.env.OC_PERF_PROBE !== "1" || process.platform !== "win32
                 const listed = await fetch(`${url}/config/providers?directory=${encodeURIComponent(project)}`)
                   .then((res) => (res.ok ? res.json() : undefined))
                   .catch(() => undefined)
-                const providers = (listed as { providers?: { id: string; models: Record<string, unknown> }[] })?.providers
+                const providers = (listed as { providers?: { id: string; models: Record<string, unknown> }[] })
+                  ?.providers
                 if (providers?.some((item) => item.id === providerID && item.models[modelID])) return
                 await setTimeout(1000)
               }
@@ -891,18 +900,18 @@ describe.skipIf(process.env.OC_PERF_PROBE !== "1" || process.platform !== "win32
               })
             yield* Effect.promise(async () => Bun.write(`${runDir}/ready-screen.txt`, await screen()))
             // `none` only checks the model footer (OC_PERF_P11_EXPECT) and sends nothing.
-            for (const name of (process.env.OC_PERF_P11_PROMPTS ?? "markdown").split(",").filter((name) => prompts[name])) {
+            for (const name of (process.env.OC_PERF_P11_PROMPTS ?? "markdown")
+              .split(",")
+              .filter((name) => prompts[name])) {
               const begin = Date.now()
               yield* Effect.promise(() => type(`${prompts[name]}\r`))
               yield* Effect.promise(() => wait(`P11 ${name} busy`, (text) => /esc\s+interrupt/.test(text), 60000))
               let complete = false
               let done = 0
-              const completion = wait(`P11 ${name} idle`, (text) => !/esc\s+interrupt/.test(text), 300000).then(
-                () => {
-                  done = Date.now()
-                  complete = true
-                },
-              )
+              const completion = wait(`P11 ${name} idle`, (text) => !/esc\s+interrupt/.test(text), 300000).then(() => {
+                done = Date.now()
+                complete = true
+              })
               yield* Effect.promise(() => sample(`P10-${name}`, 300000, () => complete))
               yield* Effect.promise(() => completion)
               yield* Effect.promise(async () => Bun.write(`${runDir}/${name}-screen.txt`, await screen()))
@@ -971,9 +980,10 @@ describe.skipIf(process.env.OC_PERF_PROBE !== "1" || process.platform !== "win32
               yield* Effect.promise(() =>
                 Bun.write(
                   toolFile,
-                  Array.from({ length: 200 }, (_, i) => `${String(i).padStart(4, "0")} ${"sample output ".repeat(6)}`).join(
-                    "\n",
-                  ),
+                  Array.from(
+                    { length: 200 },
+                    (_, i) => `${String(i).padStart(4, "0")} ${"sample output ".repeat(6)}`,
+                  ).join("\n"),
                 ),
               )
               const seeded = Date.now()
@@ -1001,7 +1011,7 @@ describe.skipIf(process.env.OC_PERF_PROBE !== "1" || process.platform !== "win32
             return
           }
           if (selected === "P4") {
-            const glyphs =["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
+            const glyphs = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
             const spinnerRows = (text: string) =>
               text.split("\n").filter((line) => glyphs.some((g) => line.includes(g))).length
             const capture = async (label: string) => {

@@ -71,10 +71,8 @@ test("each row installs one way and holds the locks for what its installer touch
     wezterm: ["admin"],
     codexCli: ["npm"],
     claudeCli: ["npm"],
-    cursorCli: ["userPath"],
     codexDesktop: ["admin"],
     claudeDesktop: ["admin"],
-    cursorDesktop: ["userPath"],
     bun: ["userPath"],
     dotnetSdk: ["admin"],
     dotnetRuntime8: ["admin"],
@@ -267,42 +265,42 @@ test("rows sharing a lock never overlap; disjoint locks overlap; needs cross loc
   const log: string[] = []
   const deps = [
     timedDep("pwsh", log),
-    timedDep("cursorCli", log, { locks: ["userPath"] }),
+    timedDep("bun", log, { locks: ["userPath"] }),
     timedDep("node", log, { locks: ["admin", "userPath"] }),
     timedDep("codexCli", log, { locks: [], needs: ["node"] }),
   ]
   expect(
     await runInstalls(
       deps,
-      ["pwsh", "cursorCli", "node", "codexCli"],
+      ["pwsh", "bun", "node", "codexCli"],
       () => {},
       async () => ({}),
     ),
   ).toBe(true)
   expect(log.indexOf("pwsh-")).toBeLessThan(log.indexOf("node+"))
-  expect(log.indexOf("cursorCli+")).toBeLessThan(log.indexOf("pwsh-"))
-  expect(log.indexOf("cursorCli-")).toBeLessThan(log.indexOf("node+"))
+  expect(log.indexOf("bun+")).toBeLessThan(log.indexOf("pwsh-"))
+  expect(log.indexOf("bun-")).toBeLessThan(log.indexOf("node+"))
   expect(log.indexOf("codexCli+")).toBeGreaterThan(log.indexOf("node-"))
 })
 
-// node is waiting and earlier in the table, so cursorCli cannot take userPath (free) ahead of it
+// node is waiting and earlier in the table, so bun cannot take userPath (free) ahead of it
 // and starve node, which also needs admin.
 test("a free lock goes to the earliest waiting row that wants it", async () => {
   const log: string[] = []
   const deps = [
     timedDep("pwsh", log),
     timedDep("node", log, { locks: ["admin", "userPath"] }),
-    timedDep("cursorCli", log, { locks: ["userPath"] }),
+    timedDep("bun", log, { locks: ["userPath"] }),
   ]
   expect(
     await runInstalls(
       deps,
-      ["pwsh", "node", "cursorCli"],
+      ["pwsh", "node", "bun"],
       () => {},
       async () => ({}),
     ),
   ).toBe(true)
-  expect(log).toEqual(["pwsh+", "pwsh-", "node+", "node-", "cursorCli+", "cursorCli-"])
+  expect(log).toEqual(["pwsh+", "pwsh-", "node+", "node-", "bun+", "bun-"])
 })
 
 // On a VM, node sat downloaded for 49 s behind pwsh, which was still downloading.

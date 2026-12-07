@@ -14,7 +14,6 @@ import { Effect, Record } from "effect"
 import { jsonSchema, tool as aiTool, type ModelMessage, type Tool } from "ai"
 import type { Plugin } from "@/plugin"
 import { mergeDeep } from "remeda"
-import { COMPACTION_BOUNDARY_OPTION, CURSOR_COMPACTION_OPTION, CURSOR_PROVIDER_ID } from "@/provider/cursor/shared"
 import {
   CLAUDE_CODE_AGENT_OPTION,
   CLAUDE_CODE_AGENT_PROMPT_OPTION,
@@ -51,7 +50,6 @@ type PrepareInput = {
   readonly plugin: Plugin.Interface
   readonly flags: RuntimeFlags.Info
   readonly isWorkflow: boolean
-  readonly compactionBoundary?: string
   readonly generate?: boolean
   readonly forkSourceID?: string
 }
@@ -73,16 +71,6 @@ export type Prepared = {
 
 const mergeOptions = (target: Record<string, any>, source: Record<string, any> | undefined): Record<string, any> =>
   mergeDeep(target, source ?? {}) as Record<string, any>
-
-/** Cursor-only host mark so compaction Runs reset/rebase without a plugin hook. */
-export function applyCursorCompactionOption(
-  options: Record<string, any>,
-  input: { readonly providerID: string; readonly agentName: string },
-) {
-  if (input.providerID !== CURSOR_PROVIDER_ID || input.agentName !== "compaction") return options
-  options[CURSOR_COMPACTION_OPTION] = true
-  return options
-}
 
 export const prepare = Effect.fn("LLMRequestPrep.prepare")(function* (input: PrepareInput) {
   const isOpenaiOauth = input.provider.id === "openai" && input.auth?.type === "oauth"
@@ -120,14 +108,7 @@ export const prepare = Effect.fn("LLMRequestPrep.prepare")(function* (input: Pre
         providerOptions: input.provider.options,
       })
   const options = mergeOptions(mergeOptions(mergeOptions(base, input.model.options), input.agent.options), variant)
-  applyCursorCompactionOption(options, {
-    providerID: input.model.providerID,
-    agentName: input.agent.name,
-  })
-  const claudeCode = isClaudeCodeProvider(input.model.providerID)
-  if (input.compactionBoundary && input.model.providerID === CURSOR_PROVIDER_ID)
-    options[COMPACTION_BOUNDARY_OPTION] = input.compactionBoundary
-  if (claudeCode) {
+  if (isClaudeCodeProvider(input.model.providerID)) {
     options[CLAUDE_CODE_SESSION_OPTION] = input.sessionID
     options[CLAUDE_CODE_AGENT_OPTION] = input.agent.name
     if (input.agent.prompt) options[CLAUDE_CODE_AGENT_PROMPT_OPTION] = input.agent.prompt

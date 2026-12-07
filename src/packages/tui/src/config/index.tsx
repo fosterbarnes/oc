@@ -132,7 +132,7 @@ export const Info = Schema.Struct({
   }),
   auto_confirm_updates: Schema.optional(Schema.Boolean).annotate({
     description:
-      "Third party updates install without the confirm dialog; this can close Claude Desktop, Cursor, and ChatGPT (default: false)",
+      "Third party updates install without the confirm dialog; this can close Claude Desktop and ChatGPT (default: false)",
   }),
 })
 export type Info = Schema.Schema.Type<typeof Info>

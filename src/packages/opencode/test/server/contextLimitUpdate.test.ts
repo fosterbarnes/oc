@@ -24,9 +24,13 @@ it.live("context limit updates refresh all configs without disposing running ins
     const second = yield* tmpdirScoped({ config: { formatter: false, lsp: false } })
     const file = path.join(global, "opencode.jsonc")
     yield* Effect.promise(() =>
-      Bun.write(file, '// Keep this comment\n' + JSON.stringify({
-        compaction: { limit: { action: "compact", tokens: 200000, providers: { cursor: { action: "off" } } } },
-      })),
+      Bun.write(
+        file,
+        "// Keep this comment\n" +
+          JSON.stringify({
+            compaction: { limit: { action: "compact", tokens: 200000, providers: { openrouter: { action: "off" } } } },
+          }),
+      ),
     )
     const previous = Global.Path.config
     yield* Effect.acquireRelease(
@@ -43,9 +47,11 @@ it.live("context limit updates refresh all configs without disposing running ins
     )
     const disposed: string[] = []
     yield* Effect.acquireRelease(
-      Effect.sync(() => registerDisposer(async (directory) => {
-        disposed.push(directory)
-      })),
+      Effect.sync(() =>
+        registerDisposer(async (directory) => {
+          disposed.push(directory)
+        }),
+      ),
       (off) => Effect.sync(off),
     )
     const app = Server.Default().app
@@ -68,10 +74,12 @@ it.live("context limit updates refresh all configs without disposing running ins
     yield* read(first)
     yield* read(second)
     const instances = yield* Effect.promise(() =>
-      AppRuntime.runPromise(Effect.gen(function* () {
-        const store = yield* InstanceStore.Service
-        return [yield* store.load({ directory: first }), yield* store.load({ directory: second })]
-      })),
+      AppRuntime.runPromise(
+        Effect.gen(function* () {
+          const store = yield* InstanceStore.Service
+          return [yield* store.load({ directory: first }), yield* store.load({ directory: second })]
+        }),
+      ),
     )
 
     for (const action of ["off", "handoff", "compact"] as const) {
@@ -79,18 +87,22 @@ it.live("context limit updates refresh all configs without disposing running ins
       expect(yield* update(patch)).toMatchObject(patch)
       for (const directory of [first, second]) {
         expect(yield* read(directory)).toMatchObject({
-          compaction: { limit: { providers: { "claude-code": { action, tokens: 150000 }, cursor: { action: "off" } } } },
+          compaction: {
+            limit: { providers: { "claude-code": { action, tokens: 150000 }, openrouter: { action: "off" } } },
+          },
         })
       }
       expect(yield* read(first)).toMatchObject({ compaction: { prune: false, limit: { tokens: 123000 } } })
       expect(yield* read(second)).toMatchObject({ compaction: { limit: { tokens: 200000 } } })
       expect(disposed).toEqual([])
       yield* Effect.promise(() =>
-        AppRuntime.runPromise(Effect.gen(function* () {
-          const store = yield* InstanceStore.Service
-          expect(yield* store.load({ directory: first })).toBe(instances[0])
-          expect(yield* store.load({ directory: second })).toBe(instances[1])
-        })),
+        AppRuntime.runPromise(
+          Effect.gen(function* () {
+            const store = yield* InstanceStore.Service
+            expect(yield* store.load({ directory: first })).toBe(instances[0])
+            expect(yield* store.load({ directory: second })).toBe(instances[1])
+          }),
+        ),
       )
     }
     yield* update({ compaction: { auto: false, limit: { action: "off" } } })

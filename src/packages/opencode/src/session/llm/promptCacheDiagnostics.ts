@@ -2,7 +2,7 @@ import type { ModelMessage, Tool } from "ai"
 import { Hash } from "@opencode-ai/core/util/hash"
 
 // Opt-in log of which prompt part broke the provider's cache prefix between requests of a session.
-// Cursor keeps its own diagnostics (provider/cursor/pump.ts); Claude Code builds its own prompt.
+// Claude Code builds its own prompt, so it is not compared.
 
 interface Entry {
   readonly label: string

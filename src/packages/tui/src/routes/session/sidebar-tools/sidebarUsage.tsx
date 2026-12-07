@@ -10,14 +10,12 @@ import { useKV } from "../../../context/kv"
 import { useTheme } from "../../../context/theme"
 import { useLocal } from "../../../context/local"
 import { SidebarToggle } from "../../../feature-plugins/sidebar/toggle"
-import { DialogPrompt } from "../../../ui/dialog-prompt"
 import { DialogSelect, type DialogSelectProps } from "../../../ui/dialog-select"
 import { useDialog } from "../../../ui/dialog"
 import { useToast } from "../../../ui/toast"
 import { openLink } from "../../../util/browser"
 import { readOcConfig } from "../../../ocSettings"
 import { saveUserSidebarSetting, type SidebarSettings } from "./settings.js"
-import { readCursorSessionToken, writeCursorSessionToken } from "./cursorToken.js"
 import {
   claudeAccountName,
   claudeConfigDirId,
@@ -26,7 +24,6 @@ import {
   projectClaudeUsage,
   type ClaudeCodeUsage,
 } from "./usage/claude"
-import { cursorSessionCookie, probeCursorUsage, type CursorUsage } from "./usage/cursor"
 import { orderUsageWindows, shortResetDate, windowTag } from "./usage/format"
 import { usageLines, type UsageEntry, type UsageSegment } from "./usage/layout"
 import { applyClaudeObservation, applyOpenAIObservation, mergeClaudeProbe, mergeOpenAIProbe } from "./usage/live"
@@ -96,7 +93,6 @@ export function createSidebarUsage(input: {
   const [usage, setUsage] = keptUsageSignal<UsageSnapshot<OpenAIUsage>>("openai")
   const [goUsage, setGoUsage] = keptUsageSignal<UsageSnapshot<OpenCodeGoUsage>>("opencode-go")
   const [openRouterUsage, setOpenRouterUsage] = keptUsageSignal<UsageSnapshot<OpenRouterUsage>>("openrouter")
-  const [cursorUsage, setCursorUsage] = keptUsageSignal<UsageSnapshot<CursorUsage>>("cursor")
   const [claudeCodeUsage, setClaudeCodeUsage] = keptUsageSignal<UsageSnapshot<ClaudeCodeUsage>>("claude-code")
   // Pool account this session runs on (config dir name), marked with `*` in the Claude rows.
   const [activeClaudeAccount, setActiveClaudeAccount] = createSignal<string>()
@@ -122,7 +118,6 @@ export function createSidebarUsage(input: {
   // Same kv key as the sidebar section state in feature-plugins/sidebar/open.ts.
   const usageOpen = () => kv.get("sidebar_open_usage", true)
   const setUsageOpen = (next: boolean) => kv.set("sidebar_open_usage", next)
-  let cursorSessionToken = readCursorSessionToken()
   const usageObservations = new Map<string, ProviderUsage.Info>()
   const [usageNow, setUsageNow] = createSignal(Date.now())
   const usageAbort = new AbortController()
@@ -240,44 +235,38 @@ export function createSidebarUsage(input: {
       if (!usageAbort.signal.aborted) setOpenRouterUsage((previous) => updateUsageSnapshot(previous, next, Date.now()))
       return next
     }
-    if (provider === "claude-code") {
-      const dirs = claudeDirectories()
-      const selectedSession = input.sessionID()
-      const [next, pool] = await Promise.all([
-        dirs.length > 1
-          ? probeClaudeCodePool(dirs, { ...options, claudeNames: claudeNames() })
-          : probeClaudeCodeUsage({
-              ...options,
-              claudeCredentialsPath: path.join(dirs[0], ".credentials.json"),
-            }),
-        claudeStateWanted() ? sdk.claudeAccount.state(selectedSession).catch(() => undefined) : undefined,
-      ])
-      if (!usageAbort.signal.aborted && JSON.stringify(dirs) === JSON.stringify(claudeDirectories())) {
-        setClaudeCodeUsage((previous) => {
-          const merged = mergeClaudeProbe(previous, next, startedAt, Date.now())
-          return dirs.reduce((snapshot, dir) => {
-            const observation = usageObservations.get(`claude-code:${dir}`)
-            return observation ? applyClaudeObservation(snapshot.ok ? snapshot : claudeSeed(), observation) : snapshot
-          }, merged)
-        })
-        if (input.sessionID() === selectedSession) showActiveClaudeAccount(pool)
-      }
-      return {
-        ok: next.ok && next.source === "live" && !next.metadata?.status,
-        reason: next.ok ? undefined : next.reason,
-        metadata: next.metadata,
-      }
+    const dirs = claudeDirectories()
+    const selectedSession = input.sessionID()
+    const [next, pool] = await Promise.all([
+      dirs.length > 1
+        ? probeClaudeCodePool(dirs, { ...options, claudeNames: claudeNames() })
+        : probeClaudeCodeUsage({
+            ...options,
+            claudeCredentialsPath: path.join(dirs[0], ".credentials.json"),
+          }),
+      claudeStateWanted() ? sdk.claudeAccount.state(selectedSession).catch(() => undefined) : undefined,
+    ])
+    if (!usageAbort.signal.aborted && JSON.stringify(dirs) === JSON.stringify(claudeDirectories())) {
+      setClaudeCodeUsage((previous) => {
+        const merged = mergeClaudeProbe(previous, next, startedAt, Date.now())
+        return dirs.reduce((snapshot, dir) => {
+          const observation = usageObservations.get(`claude-code:${dir}`)
+          return observation ? applyClaudeObservation(snapshot.ok ? snapshot : claudeSeed(), observation) : snapshot
+        }, merged)
+      })
+      if (input.sessionID() === selectedSession) showActiveClaudeAccount(pool)
     }
-    const next = await probeCursorUsage({ ...options, cursorSessionToken })
-    if (!usageAbort.signal.aborted) setCursorUsage((previous) => updateUsageSnapshot(previous, next, Date.now()))
-    return next
+    return {
+      ok: next.ok && next.source === "live" && !next.metadata?.status,
+      reason: next.ok ? undefined : next.reason,
+      metadata: next.metadata,
+    }
   }
   const refreshOldUsage = () => {
     const snapshots = {
       openai: usage(),
       "opencode-go": goUsage(),
       openrouter: openRouterUsage(),
-      cursor: cursorUsage(),
       "claude-code": claudeCodeUsage(),
     }
     usageScheduler.request(
@@ -335,34 +324,6 @@ export function createSidebarUsage(input: {
     const [shortest, longest] = orderUsageWindows([snapshot.primary, snapshot.secondary])
     return { weekly: shortest, monthly: longest, reauthenticate: false }
   }
-  const promptCursorToken = () =>
-    dialog.replace(() => (
-      <DialogPrompt
-        title="Connect Cursor usage"
-        description={() => (
-          <text>
-            1. Open cursor.com in a browser while logged in (or stay signed into the Cursor app). 2. If the app is
-            signed in, cancel and wait: the sidebar will retry from the app. 3. Otherwise: in the browser, open
-            DevTools, Application (or Storage), Cookies, cursor.com, copy the value of WorkosCursorSessionToken. 4.
-            Paste that value here (a long user::eyJ... string is fine).
-          </text>
-        )}
-        placeholder="user::eyJ..."
-        onConfirm={(value) => {
-          const trimmed = value.trim()
-          if (!cursorSessionCookie(trimmed)) {
-            toast.show({ variant: "error", message: "That does not look like a Cursor session cookie" })
-            return
-          }
-          writeCursorSessionToken(trimmed)
-          cursorSessionToken = trimmed
-          toast.show({ variant: "success", message: "Cursor usage connected" })
-          dialog.clear()
-          usageScheduler.request()
-        }}
-        onCancel={() => dialog.clear()}
-      />
-    ))
   const usagePlans = createMemo(() =>
     resolveUsagePlans(
       {
@@ -370,7 +331,6 @@ export function createSidebarUsage(input: {
         claudeAccounts: claudeDirectories(),
         claudeNames: claudeNames(),
         facts: planFacts(),
-        cursor: cursorUsage(),
         subscriptions: usageSubscriptions(),
       },
       usageNow(),
@@ -383,14 +343,13 @@ export function createSidebarUsage(input: {
     const codexHasData = Boolean(codex.weekly || codex.monthly)
     const goSnapshot = goUsage()
     const orSnapshot = openRouterUsage()
-    const cursorSnapshot = cursorUsage()
     const claudeSnapshot = claudeCodeUsage()
     // Expire known windows against the local minute clock; no new request, no timestamp refresh.
     const claudeProjected = claudeSnapshot.ok ? projectClaudeUsage(claudeSnapshot, nowMs) : claudeSnapshot
     const claudePooled = claudeDirectories().length > 1
     const providers = usageProviders()
-    // Click actions by segment key: renewals open billing, Cursor's note asks for a session cookie.
-    const clicks = new Map<string, () => void>([["cursor:sign-in", promptCursorToken]])
+    // Click actions by segment key: renewals open billing.
+    const clicks = new Map<string, () => void>()
     const window = (tag: string, reading: UsageWindow, snapshot: UsageSnapshot<{ ok: boolean }>) => ({
       tag,
       usedPercent: reading.usedPercent,
@@ -485,31 +444,6 @@ export function createSidebarUsage(input: {
                 },
           ]
         : []),
-      ...(providers.includes("cursor")
-        ? [
-            cursorSnapshot.ok
-              ? {
-                  name: "Cursor",
-                  windows: [
-                    window("mo", cursorSnapshot.monthly, cursorSnapshot),
-                    {
-                      tag: "api",
-                      usedPercent: cursorSnapshot.monthly.apiUsedPercent,
-                      reset: "",
-                      stale: usageWindowStale(cursorSnapshot.monthly, cursorSnapshot, nowMs),
-                    },
-                  ],
-                  plan: plan("cursor"),
-                }
-              : {
-                  name: "Cursor",
-                  windows: [],
-                  note: cursorSnapshot.reason !== undefined ? "sign in" : "unavailable",
-                  noteKey: cursorSnapshot.reason !== undefined ? "cursor:sign-in" : undefined,
-                  plan: plan("cursor", undefined, false),
-                },
-          ]
-        : []),
       ...(providers.includes("opencode-go")
         ? [
             goSnapshot.ok
@@ -595,7 +529,7 @@ export function createSidebarUsage(input: {
             </Show>
             <For each={lines}>
               {(line) => {
-                // A clickable segment (renewal or sign-in note) is its own text for hover; it always ends its line.
+                // A clickable segment (renewal) is its own text for hover; it always ends its line.
                 const renewal = line.at(-1)
                 const key = renewal?.key
                 if (!renewal || !key) return <text wrapMode="none">{spans(line)}</text>
@@ -690,12 +624,10 @@ export function createSidebarUsage(input: {
     setUsageNow(now)
     const codex = usage()
     const go = goUsage()
-    const cursor = cursorUsage()
     const claude = claudeCodeUsage()
     const windows: [UsageProviderId, UsageWindow[]][] = [
       ["openai", codex.ok ? [codex.primary, codex.secondary] : []],
       ["opencode-go", go.ok ? goUsageWindows(go) : []],
-      ["cursor", cursor.ok ? [cursor.monthly] : []],
       [
         "claude-code",
         claude.ok

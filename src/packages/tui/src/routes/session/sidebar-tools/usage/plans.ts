@@ -3,10 +3,8 @@ import os from "node:os"
 import path from "node:path"
 import { nextRenewal, parseUsageDate, startOfDay, type UsageSubscription } from "./calendar"
 import { claudeAccountName, isDefaultClaudeDir } from "./claude"
-import type { CursorUsage } from "./cursor"
 import { readAuthContent, type UsageOptions } from "./fetch"
 import { USAGE_BILLING_URLS, type UsagePlanProvider, type UsageProviderId } from "./providers"
-import type { UsageSnapshot } from "./snapshot"
 
 const DAY_MS = 86_400_000
 
@@ -25,8 +23,8 @@ export type UsagePlan = {
   plan?: string
   atMs?: number
   verb: "renews" | "ends" | "ended"
-  /** `login`: ChatGPT login dates; `estimate`: projected from the subscription start; `meter`: Cursor cycle end. */
-  source?: "login" | "estimate" | "meter" | "manual"
+  /** `login`: ChatGPT login dates; `estimate`: projected from the subscription start. */
+  source?: "login" | "estimate" | "manual"
   url: string
 }
 
@@ -50,7 +48,6 @@ export function resolveUsagePlans(
     /** oc.json `claudeAccountNames`. */
     claudeNames?: Record<string, string>
     facts: UsagePlanFacts
-    cursor: UsageSnapshot<CursorUsage>
     subscriptions: UsageSubscription[]
   },
   nowMs: number,
@@ -71,7 +68,6 @@ export function resolveUsagePlans(
     return { ...base, atMs, verb: atMs + DAY_MS <= nowMs ? "ended" : "ends", source: "manual" }
   }
   const codex = input.facts.codex
-  const cursor = input.cursor.ok ? input.cursor.monthly.resetMs : null
   return [
     ...(input.providers.includes("openai")
       ? [resolve("openai", codexRenewal(codex, nowMs), { plan: codex?.plan })]
@@ -91,9 +87,6 @@ export function resolveUsagePlans(
             },
           )
         })
-      : []),
-    ...(input.providers.includes("cursor")
-      ? [resolve("cursor", cursor === null ? undefined : { atMs: cursor, source: "meter" })]
       : []),
   ]
 }

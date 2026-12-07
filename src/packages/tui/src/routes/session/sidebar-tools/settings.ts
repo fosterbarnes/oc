@@ -7,7 +7,6 @@ import { Global } from "@opencode-ai/core/global"
 import { Flock } from "@opencode-ai/core/util/flock"
 import { Hash } from "@opencode-ai/core/util/hash"
 import { detectTerminal, type TerminalInfo } from "@opencode-ai/core/util/terminal"
-import { cursorSessionSecretPath, readCursorSessionToken, writeCursorSessionToken } from "./cursorToken"
 import { dedupeRootPaths, isDirectory, normalizeRootPath, rootPathKey } from "./roots"
 import { normalizeUsageSubscriptions, type UsageSubscription } from "./usage/calendar"
 import { normalizeUsageProviders, type UsageProviderId } from "./usage/providers"
@@ -447,8 +446,7 @@ export function saveUserSidebarSetting<K extends (typeof USER_KEYS)[number]>(
 }
 
 // TODO: remove at 0.4.0. One-time copy of the openSidebar plugin-era files into oc's own: the user file
-// `~/.config/openSidebar/config.json` and its Cursor token become `sidebar.json` and the data-folder
-// token; a project's `<project>/.config/openSidebar.json` and old kv pins become its state file. Old
+// `~/.config/openSidebar/config.json` becomes `sidebar.json`; a project's `<project>/.config/openSidebar.json` and old kv pins become its state file. Old
 // files are only read, never changed, so an older oc build keeps working.
 export function migrateLegacySidebar(input: {
   projectRoot: string
@@ -456,20 +454,12 @@ export function migrateLegacySidebar(input: {
   kvState: () => SidebarState
   homeDirectory?: string
   userPath?: string
-  tokenPath?: string
 }): void {
   const legacyDirectory = path.join(input.homeDirectory ?? os.homedir(), ".config", "openSidebar")
   const legacyUser = upgradeLegacySidebar(readJsonFile(path.join(legacyDirectory, "config.json")))
   const legacyProject = upgradeLegacySidebar(readJsonFile(path.join(input.projectRoot, ".config", "openSidebar.json")))
   const userPath = input.userPath ?? sidebarUserPath()
   if (!fs.existsSync(userPath) && (fs.existsSync(legacyDirectory) || legacyProject.visibility !== undefined)) {
-    const tokenPath = input.tokenPath ?? cursorSessionSecretPath()
-    const token =
-      readCursorSessionToken(path.join(legacyDirectory, "cursor-session")) ??
-      (typeof legacyUser.cursorSessionToken === "string"
-        ? legacyUser.cursorSessionToken.trim() || undefined
-        : undefined)
-    if (token && !readCursorSessionToken(tokenPath)) writeCursorSessionToken(token, tokenPath)
     // Every project file holds the same plugin-copied visibility, so it stands in for a user file without one.
     const user: Record<string, unknown> = {
       ...legacyUser,

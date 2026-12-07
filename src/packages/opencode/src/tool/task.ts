@@ -11,7 +11,6 @@ import {
   deriveSubagentSessionPermission,
   isReadonlySubagent,
   READONLY_MARKER_RULE,
-  takeReadonlySubagentCall,
 } from "../agent/subagent-permissions"
 import { SubagentRef } from "../agent/subagentRef"
 import type { SessionPrompt } from "../session/prompt"
@@ -201,7 +200,6 @@ export const TaskTool = Tool.define(
     ) {
       const cfg = yield* config.get()
       const runInBackground = params.background === true
-      const cursorReadonly = takeReadonlySubagentCall(ctx.callID)
 
       const parent = yield* sessions.get(ctx.sessionID)
       let current = parent
@@ -234,8 +232,8 @@ export const TaskTool = Tool.define(
           ),
         )
       }
-      // Read-only comes from Cursor's call mark or the agent entry's `readonly`, never a tool argument.
-      const readonlyRequested = cursorReadonly || next.readonly === true
+      // Read-only comes from the agent entry's `readonly`, never a tool argument.
+      const readonlyRequested = next.readonly === true
       if (!params.subagent_type && next.mode === "primary") {
         return yield* Effect.fail(new Error(`Configured default_subagent "${subagentType}" is a primary agent`))
       }

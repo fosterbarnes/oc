@@ -1,4 +1,4 @@
-// Stops every oc/opencode, Claude, ChatGPT, Codex, and Cursor process plus everything they started, and
+// Stops every oc/opencode, Claude, ChatGPT, and Codex process plus everything they started, and
 // logs what was running so resource leaks can be traced. The TUI's /killall and /procReport run it as
 // `oc oc killall` in its own window, because it stops the oc that launched it. Identity is PID plus
 // creation time (Windows and macOS reuse PIDs), so every parent link compares both, and every stop goes
@@ -32,8 +32,7 @@ export type Member = Row & { depth: number; tree: number; notes: string[]; resul
 export type DeadOwner = { dir: string; createdTicks: bigint }
 
 // npm-installed CLIs and `bun run` dev copies of oc run as node/bun; their command line names them.
-const ROOT_COMMAND =
-  /@anthropic-ai[\\/]claude-code|@openai[\\/]codex|cursor-agent|packages[\\/]opencode[\\/]src[\\/]index\.ts/i
+const ROOT_COMMAND = /@anthropic-ai[\\/]claude-code|@openai[\\/]codex|packages[\\/]opencode[\\/]src[\\/]index\.ts/i
 // oc's Claude provider passes --mcp-config from <tmp>/opencode-claude-code-<oc server pid>
 // (provider/claude-code/tmp.ts).
 const OWNER_DIR = /opencode-claude-code-(\d+)/
@@ -47,17 +46,17 @@ const MINUTE_TICKS = 600_000_000n
 const FILETIME_EPOCH_MS = 11644473600000
 
 // Windows matches image names exactly like killall.ps1 did (case-insensitive). macOS matches exact
-// executable names and app bundles: a loose `cursor.*` there would catch the system's CursorUIViewService.
+// executable names and app bundles, so system processes with similar names are never caught.
 const RULES = {
   win32: {
-    root: (row: Row) => /^(oc|occ|opencode.*|claude|chatgpt|codex.*|cursor.*)\.exe$/i.test(row.name),
+    root: (row: Row) => /^(oc|occ|opencode.*|claude|chatgpt|codex.*)\.exe$/i.test(row.name),
     oc: /^(oc|occ|opencode.*)\.exe$/i,
     claude: /^claude\.exe$/i,
   },
   darwin: {
     root: (row: Row) =>
-      /^(oc|occ|opencode|claude|codex(-[\w-]+)?|cursor-agent)$/.test(row.name) ||
-      /\/(Claude|ChatGPT|Cursor|Codex)\.app\//.test(row.executable),
+      /^(oc|occ|opencode|claude|codex(-[\w-]+)?)$/.test(row.name) ||
+      /\/(Claude|ChatGPT|Codex)\.app\//.test(row.executable),
     oc: /^(oc|occ|opencode)$/,
     claude: /^claude$/,
   },

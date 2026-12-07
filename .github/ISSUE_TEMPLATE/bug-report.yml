@@ -30,7 +30,7 @@ body:
     id: model
     attributes:
       label: Model
-      description: Which provider and model, for example claude-code/opus or cursor/grok
+      description: Which provider and model, for example claude-code/opus or openai/gpt-5
     validations:
       required: false
 

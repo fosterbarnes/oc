@@ -46,11 +46,6 @@ mirror would overwrite, the `dirty` setting decides: ask, refuse, overwrite, or 
   `.credentials.json` in its Claude config folder or, on macOS, the Keychain entry Claude Code
   keeps, to request your usage numbers from Anthropic. It never refreshes or stores that token,
   and caches only the usage response.
-- **Cursor:** oc signs in through Cursor's browser login and stores the session token locally. A
-  local Node relay (`cursor-runtime`) carries traffic to Cursor's service. One exception: when oc
-  has no Cursor login (and no pasted cookie), the sidebar usage meter reads the Cursor desktop
-  app's saved access token (`cursorAuth/accessToken` in its `state.vscdb`, opened read-only) to
-  request your usage numbers. It ignores an expired token and does not store it.
 
 ### Releases
 

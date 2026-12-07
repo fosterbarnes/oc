@@ -10,7 +10,6 @@ import { createSolidTransformPlugin } from "@opentui/solid/bun-plugin"
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 const dir = path.resolve(__dirname, "..")
-const cursorRuntimeSource = path.resolve(dir, "../cursor-runtime")
 const windowsIcon = path.resolve(dir, "../../.res/icon.ico")
 
 process.chdir(dir)
@@ -198,10 +197,6 @@ async function signBinary(file: string, identity: string) {
   console.warn(`codesign with "${SIGNING_NAME}" failed; keeping the ad hoc signature: ${reason}`)
 }
 
-// The runtime's tests stay out of the binaries' folder (and so out of the setup and zips).
-const cursorRuntimeFiles = (
-  await Array.fromAsync(new Bun.Glob("**/*").scan({ cwd: cursorRuntimeSource, onlyFiles: true }))
-).filter((file) => !/^test[\\/]/.test(file))
 for (const item of targets) {
   // The first variant compiles; the other copies that binary (an instant clone on APFS).
   let compiled: string | undefined
@@ -292,11 +287,6 @@ for (const item of targets) {
       compiled = binaryPath
     }
 
-    const cursorRuntimeTarget = `${outdir}/${name}/bin/cursor-runtime`
-    await $`mkdir -p ${cursorRuntimeTarget}`
-    for (const file of cursorRuntimeFiles)
-      await Bun.write(path.join(cursorRuntimeTarget, file), Bun.file(path.join(cursorRuntimeSource, file)))
-
     // Basic check: only run if binary is for current platform. A copy has the same bytes, so only the
     // compiled file is checked (a first launch costs ~2 s while macOS scans the new executable).
     if (binaryPath === compiled && item.os === process.platform && item.arch === process.arch && !item.abi) {
@@ -343,8 +333,7 @@ if (Script.release) {
       await $`tar -czf ${path.join(releaseFolder, `${key}.tar.gz`)} *`.cwd(`${outdir}/${key}/bin`)
     } else {
       // The system bsdtar (Windows and macOS) writes zips; Git's GNU tar can come first on PATH on
-      // Windows and cannot. Entries are
-      // listed explicitly so folders (cursor-runtime) never depend on shell glob expansion.
+      // Windows and cannot. Entries are listed explicitly so they never depend on shell glob expansion.
       const bin = `${outdir}/${key}/bin`
       await $`${systemTar} -a -cf ${path.join(releaseFolder, `${key}.zip`)} ${readdirSync(bin)}`.cwd(bin)
     }

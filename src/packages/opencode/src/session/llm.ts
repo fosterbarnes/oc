@@ -33,7 +33,6 @@ import { LLMAISDK } from "./llm/ai-sdk"
 import { LLMNativeRuntime } from "./llm/native-runtime"
 import { LLMRequestPrep } from "./llm/request"
 import { PromptCacheDiagnostics } from "./llm/promptCacheDiagnostics"
-import { CURSOR_PROVIDER_ID } from "@/provider/cursor/shared"
 import { hostToolExecutors, isClaudeCodeProvider, type HostToolResult } from "@/provider/claude-code/shared"
 import { setUsagePublisher } from "@/provider/usage-observations"
 import { ProviderUsage } from "@opencode-ai/core/provider-usage"
@@ -53,8 +52,6 @@ export type StreamInput = {
   tools: Record<string, Tool>
   retries?: number
   toolChoice?: "auto" | "required" | "none"
-  /** Summary message id the history starts from; providers reset their own conversation when it changes. */
-  compactionBoundary?: string
   /** A side call that branches from the conversation (`/btw`). */
   generate?: boolean
   /** The session this one was forked from. */
@@ -137,12 +134,7 @@ const live: Layer.Layer<
         isWorkflow,
       })
       // Small calls (titles) share the session id but not its prompt, so they are not compared.
-      if (
-        promptCacheSnapshots &&
-        !input.small &&
-        input.model.providerID !== CURSOR_PROVIDER_ID &&
-        !isClaudeCodeProvider(input.model.providerID)
-      ) {
+      if (promptCacheSnapshots && !input.small && !isClaudeCodeProvider(input.model.providerID)) {
         const current = PromptCacheDiagnostics.snapshot({
           providerID: input.model.providerID,
           modelID: input.model.id,

@@ -4,7 +4,7 @@ param(
     [string[]]$Package,
     [string]$File,
     [string]$Name,
-    [ValidateSet('unit', 'providers', 'httpapi', 'typecheck', 'generated')]
+    [ValidateSet('unit', 'httpapi', 'typecheck', 'generated')]
     [string[]]$Category,
     [switch]$All,
     [switch]$List,
@@ -16,9 +16,9 @@ $ErrorActionPreference = 'Stop'
 if ($Help -or (-not $Package -and -not $Category -and -not $All -and -not $List -and -not $File -and -not $Name)) {
     Write-Host @'
 test.ps1 -Package schema [-File test/event.test.ts] [-Name 'test name regex']
-test.ps1 -Category unit,providers | -All | -List
+test.ps1 -Category unit,typecheck | -All | -List
 Add -DryRun to inspect commands without running them.
-Categories: unit, providers, httpapi, typecheck, generated.
+Categories: unit, httpapi, typecheck, generated.
 Generated checks rewrite output files and require those paths to be clean.
 '@
     return
@@ -31,14 +31,10 @@ $unit = @(
     'cli', 'client', 'codemode', 'core', 'effect-drizzle-sqlite', 'http-recorder', 'httpapi-codegen',
     'llm', 'opencode', 'protocol', 'schema', 'sdk/js', 'tui'
 )
-$providers = @{
-    'cursor-runtime' = 'test/main.test.mjs'
-}
-$categories = @('unit', 'providers', 'httpapi', 'typecheck', 'generated')
+$categories = @('unit', 'httpapi', 'typecheck', 'generated')
 if ($List) {
     Write-Host "Categories: $($categories -join ', ')"
     Write-Host "Unit packages: $($unit -join ', ')"
-    Write-Host "Provider packages: $(($providers.Keys | Sort-Object) -join ', ')"
     return
 }
 if (($Package -and ($Category -or $All)) -or ($All -and $Category)) {
@@ -48,7 +44,7 @@ if (($File -or $Name) -and (-not $Package -or $Package.Count -ne 1)) {
     throw '-File and -Name require exactly one -Package.'
 }
 foreach ($item in $Package) {
-    if ($item -notin $unit -and -not $providers.ContainsKey($item)) {
+    if ($item -notin $unit) {
         throw "Unknown package: $item. Use -List."
     }
 }
@@ -56,7 +52,6 @@ $selectedCategories = if ($All) { $categories } else { @($Category) }
 $selectedPackages = @(
     $Package
     if ('unit' -in $selectedCategories) { $unit }
-    if ('providers' -in $selectedCategories) { $providers.Keys | Sort-Object }
 ) | Where-Object { $_ } | Select-Object -Unique
 
 $checks = @(
@@ -72,22 +67,12 @@ $checks = @(
             }
             './' + [IO.Path]::GetRelativePath($directory, $candidate).Replace('\', '/')
         }
-        $arguments = if ($providers.ContainsKey($item)) {
-            @('--test')
-            if ($Name) { '--test-name-pattern'; $Name }
-            if ($testFile) { $testFile } else { $providers[$item] }
-        } else {
-            @('test', '--timeout', '30000', '--only-failures')
+        $arguments = @(
+            'test', '--timeout', '30000', '--only-failures'
             if ($Name) { '--test-name-pattern'; $Name }
             if ($testFile) { $testFile }
-        }
-        [pscustomobject]@{
-            Name = $item
-            Category = if ($providers.ContainsKey($item)) { 'providers' } else { 'unit' }
-            Directory = $directory
-            Command = if ($providers.ContainsKey($item)) { 'node' } else { 'bun' }
-            Arguments = @($arguments)
-        }
+        )
+        [pscustomobject]@{ Name = $item; Category = 'unit'; Directory = $directory; Command = 'bun'; Arguments = $arguments }
     }
     if ('httpapi' -in $selectedCategories) {
         [pscustomobject]@{ Name = 'httpapi'; Category = 'httpapi'; Directory = "$workspace/packages/opencode"; Command = 'bun'; Arguments = @('run', 'test:httpapi') }

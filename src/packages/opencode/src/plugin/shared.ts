@@ -189,7 +189,10 @@ export async function resolvePathPluginTarget(spec: string) {
   const index = await resolveDirectoryIndex(file)
   if (index) return pathToFileURL(index).href
 
-  throw new Error(`Plugin directory ${file} is missing package.json or index file`)
+  // loader.ts matches "missing package.json or index file" to retry after dependencies install.
+  throw new Error(
+    `Plugin directory ${file} is missing package.json or index file. List each plugin file instead; files in a plugin or plugins folder of a config directory load automatically.`,
+  )
 }
 
 export async function checkPluginCompatibility(target: string, opencodeVersion: string, pkg?: PluginPackage) {

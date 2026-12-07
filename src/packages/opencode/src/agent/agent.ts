@@ -43,7 +43,7 @@ export const Info = Schema.Struct({
   mode: Schema.Literals(["subagent", "primary", "all"]),
   native: Schema.optional(Schema.Boolean),
   hidden: Schema.optional(Schema.Boolean),
-  // Dispatched read-only (agent/subagent-permissions.ts), like a Cursor `readonly` subagent.
+  // Dispatched read-only (agent/subagent-permissions.ts).
   readonly: Schema.optional(Schema.Boolean),
   topP: Schema.optional(Schema.Finite),
   temperature: Schema.optional(Schema.Finite),

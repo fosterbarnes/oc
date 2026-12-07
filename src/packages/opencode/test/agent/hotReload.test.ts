@@ -56,12 +56,12 @@ it.instance("hot reloads agent markdown and keeps the last good version", () =>
     yield* write(
       generalFile({
         "general-a-low": { model: "openai/gpt-a", variant: "low", description: "A low, edited." },
-        "general-b": { model: "cursor/b-model", description: "B." },
+        "general-b": { model: "openrouter/b-model", description: "B." },
       }),
     )
     const added = yield* agents.get("general-b")
     expect(added?.mode).toBe("subagent")
-    expect(added?.model).toMatchObject({ providerID: "cursor", modelID: "b-model" })
+    expect(added?.model).toMatchObject({ providerID: "openrouter", modelID: "b-model" })
     expect(added?.variant).toBeUndefined()
     const edited = yield* agents.get("general-a-low")
     expect(edited?.description).toBe("A low, edited.")

@@ -16,12 +16,11 @@ export function updateUsageSnapshot<T extends { ok: boolean }>(
   return { ...next, fetchedAt: next.fetchedAt ?? nowMs, source: next.source ?? "live", stale: next.source === "cache" }
 }
 
-/** HTTP failure and account labeling metadata returned by usage probes for scheduling and UI. */
+/** HTTP failure metadata returned by usage probes for scheduling and UI. */
 export type UsageProbeMetadata = {
   status?: number
   /** Absolute epoch milliseconds; earliest time a retry may succeed (from Retry-After). */
   retryAt?: number
-  accountSource?: "opencode" | "cookie" | "desktop"
 }
 
 export type UsageWindow = {

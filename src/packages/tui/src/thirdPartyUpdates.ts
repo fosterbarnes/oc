@@ -1,8 +1,7 @@
 import { which } from "@opencode-ai/core/util/which"
 import { createSignal } from "solid-js"
 import { chatgptDesktopPresent, checkChatgptDesktop, installChatgptDesktop } from "./chatgptDesktopUpdate"
-import { errorText, resolveCodexCli, resolveCursorCli, runVersionedCliUpdate } from "./cliUpdate"
-import { checkCursorDesktop, cursorDesktopPresent, installCursorDesktop } from "./cursorDesktopUpdate"
+import { errorText, resolveCodexCli, runVersionedCliUpdate } from "./cliUpdate"
 import {
   checkClaudeDesktop,
   claudeDesktopPresent,
@@ -62,8 +61,8 @@ const _RESULT_PHASE: Record<Exclude<UpdateStatus, "notInstalled">, UpdatePhase> 
 
 type CliResolved = { executable: string } | { error: string; notInstalled?: true }
 
-// A CLI that updates itself with `<cli> update`. One that is on PATH but unusable (an unrelated
-// `agent`, a PowerShell-only codex shim) counts as not installed here.
+// A CLI that updates itself with `<cli> update`. One that is on PATH but unusable (a
+// PowerShell-only codex shim) counts as not installed here.
 function cliTarget(id: string, label: string, desc: string, resolve: () => Promise<CliResolved>): UpdateTarget {
   return {
     id,
@@ -144,15 +143,6 @@ const _WINDOWS_APPS = [
     install: installClaudeDesktop,
   }),
   checkedTarget({
-    id: "cursor_desktop",
-    label: "Cursor Desktop",
-    desc: "Install the latest Cursor app",
-    note: "closes Cursor and any terminals or agents running inside it",
-    installed: cursorDesktopPresent,
-    check: checkCursorDesktop,
-    install: installCursorDesktop,
-  }),
-  checkedTarget({
     id: "chatgpt_desktop",
     label: "ChatGPT Desktop",
     desc: "Install the latest ChatGPT app",
@@ -218,7 +208,6 @@ export function updateTargets(claudeCliPath: () => string): UpdateTarget[] {
       if (which(cliPath)) return { executable: cliPath }
       return { error: `Claude Code not found: ${cliPath}`, notInstalled: true }
     }),
-    cliTarget("cursor_cli", "Cursor CLI", "Update the Cursor agent CLI", resolveCursorCli),
     cliTarget("codex_cli", "Codex CLI", "Update the Codex CLI", resolveCodexCli),
   ]
   if (process.platform === "win32") return [...clis, ..._WINDOWS_APPS, _WEZTERM]

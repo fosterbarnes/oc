@@ -6,8 +6,7 @@ import path from "node:path"
 import { which } from "@opencode-ai/core/util/which"
 import { setTimeout as sleep } from "node:timers/promises"
 import { chatgptDesktopPresent, checkChatgptDesktop, prepareChatgptDesktop } from "./chatgptDesktopUpdate"
-import { resolveCodexCli, resolveCursorCli, runCliCommand } from "./cliUpdate"
-import { checkCursorDesktop, CURSOR_EXE, cursorDesktopPresent, prepareCursorDesktop } from "./cursorDesktopUpdate"
+import { resolveCodexCli, runCliCommand } from "./cliUpdate"
 import {
   checkClaudeDesktop,
   claudeDesktopPresent,
@@ -212,7 +211,7 @@ export const DEPENDENCIES: Dependency[] = [
       return { label: "WezTerm", ...download, sha256, kind: "exe", args: SILENT_INNO_ARGS, elevate: true }
     }),
   },
-  // Harness rows keep one order for CLIs and desktop apps: Codex, Claude, Cursor.
+  // Harness rows keep one order for CLIs and desktop apps: Codex, Claude.
   {
     id: "codexCli",
     label: "Codex CLI",
@@ -239,24 +238,6 @@ export const DEPENDENCIES: Dependency[] = [
     shortcut: { name: "Claude Code", find: terminalAt },
     install: (env, onLine) => npmGlobalInstall("Claude Code CLI", "@anthropic-ai/claude-code", env, onLine),
   },
-  {
-    id: "cursorCli",
-    label: "Cursor CLI",
-    section: RUNTIME,
-    defaultSelected: false,
-    needs: [],
-    // The vendor script adds its folder to the user PATH.
-    locks: ["userPath"],
-    detect: async (env) => detectResolved(await resolveCursorCli(env), env),
-    shortcut: { name: "Cursor CLI", find: terminalAt },
-    prepare: prepared(async () => ({
-      label: "Cursor CLI",
-      url: "https://cursor.com/install?win32=true",
-      fileName: "install.ps1",
-      hosts: ["cursor.com"],
-      kind: "ps1",
-    })),
-  },
   // Both Appx desktops carry a service and are provisioned elevated (Install-MsixElevated), so they
   // take the admin lock. Their check scripts start Windows PowerShell (seconds on a new PC), so a
   // missing per-user package folder answers "missing" first.
@@ -282,21 +263,6 @@ export const DEPENDENCIES: Dependency[] = [
     detect: async () => (claudeDesktopPresent() ? fromCheck(await checkClaudeDesktop()) : { status: "missing" }),
     shortcut: { name: "Claude", find: () => ({ appId: "Claude_pzs8sxrjxfjjc!Claude" }) },
     prepare: harnessPrepared(prepareClaudeDesktop),
-  },
-  {
-    id: "cursorDesktop",
-    label: "Cursor desktop",
-    section: RUNTIME,
-    defaultSelected: false,
-    needs: [],
-    // Per-user installer (no UAC) whose default tasks add Cursor's bin folder to the user PATH.
-    locks: ["userPath"],
-    // No Cursor.exe in either usual folder = missing without starting PowerShell. A custom install
-    // folder shows missing; ticking it updates that install (the script finds it by its uninstall key).
-    detect: async () => (cursorDesktopPresent() ? fromCheck(await checkCursorDesktop()) : { status: "missing" }),
-    // Cursor's per-user installer location.
-    shortcut: { name: "Cursor", find: () => exeAt(CURSOR_EXE) },
-    prepare: harnessPrepared(prepareCursorDesktop),
   },
   // Tools for working on and building oc itself (.scripts).
   {
@@ -991,7 +957,7 @@ async function runInstallScript(
   env: Env,
   onLine: OnLine,
 ): Promise<InstallResult> {
-  // Vendor install scripts (Claude, Cursor) are trusted by their HTTPS host; binaries need a pin.
+  // Vendor install scripts (Bun) are trusted by their HTTPS host; binaries need a pin.
   if (spec.kind !== "ps1" && !spec.sha256 && !spec.signer) {
     return { ok: false, message: `${spec.label} has no checksum or signer to verify` }
   }
@@ -1110,8 +1076,8 @@ switch ($Kind) {
     } finally { $zip.Dispose() }
   }
   "ps1" {
-    # The script inherits SilentlyContinue: Windows PowerShell's progress bar made Cursor's 78 MB
-    # Invoke-WebRequest take 22 s instead of 3 s. A script's exit N or terminating error (1) is the
+    # The script inherits SilentlyContinue: Windows PowerShell's progress bar made a vendor script's
+    # 78 MB Invoke-WebRequest take 22 s instead of 3 s. A script's exit N or terminating error (1) is the
     # exit code, as with -File; unlike -File, so is a failing native command it ran last.
     $command = '$ProgressPreference = ''SilentlyContinue''; $global:LASTEXITCODE = 0; & ''{0}''; exit $LASTEXITCODE' -f ($File -replace "'", "''")
     & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command $command

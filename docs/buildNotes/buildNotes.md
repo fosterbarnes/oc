@@ -131,6 +131,48 @@ Budget (AGENTS.md "Build notes"): at most 80 lines and 12 KB. Current invariants
 
 ---
 
+## 2026-12-07 (~14:47) - v0.2.419 overKarate - Clear error for a folder in plugin config - Claude Opus 5.5, medium; Build
+
+### Agent
+- Meta: Claude Opus 5.5; medium; Build; completed
+- Version: 0.2.419 (same session as the Cursor removal; no second bump)
+- Fixed `plugin/index.ts` install-stage error for local path specs: it printed `Failed to install plugin file:///...@: ...` (`parsePluginSpecifier` on a path); file specs now get `Failed to load plugin <spec>: ...`. npm specs unchanged. Upstream has the same message.
+- Changed `plugin/shared.ts` `resolvePathPluginTarget` error to add "List each plugin file instead; files in a plugin or plugins folder of a config directory load automatically." Kept the "missing package.json or index file" substring: `loader.ts` `isRetryableResolveError` matches it.
+- Verification: probe (deleted) through `Plugin.Service` with `plugin: [<folder of .ts files>]` captured the published `Session.Event.Error`: new message, no "Failed to install plugin". Before the fix a resolve probe showed the garbled form for a bare path, a trailing-separator path, and a file URL. `bun run typecheck` 0 errors; `test/plugin/loader-shared.test.ts` + `install.test.ts` 49 pass, 0 fail.
+
+### User
+Plugins
+- Listing a folder under `"plugin"` now shows a readable error that says to list plugin files instead, and that files in a `plugins` folder load on their own.
+
+---
+
+## 2026-12-07 (~14:41) - v0.2.419 overKarate - Remove Cursor support - Claude Opus 5.5, medium; Build
+
+### Agent
+- Meta: Claude Opus 5.5; medium; Build (4 parallel sub-agents + review); completed, live unverified
+- Version: 0.2.419
+- Removed: Cursor provider (`opencode/src/provider/cursor/**`, `provider/cursor.ts`, `plugin/cursor.ts`), pricing scripts, `packages/cursor-runtime` relay, `protobufjs` dep (bun.lock regenerated), and all Cursor tests/fixtures.
+- Removed: Cursor branches in `serve.ts` (stopCursorProxy), `session/llm.ts`, `llm/request.ts` (+ the `compactionBoundary` field, only Cursor read it), `prompt.ts`, `sideQuestion.ts`, `subagent-permissions.ts` (mark/takeReadonlySubagentCall), `tool/task.ts`, `cli/killall.ts` (no longer stops Cursor), `script/build.ts`.
+- Kept: `config.ts` `isFoldedPlugin` Cursor plugin matches, so old configs still skip those plugins. Added `_RETIRED_PROVIDER_NPM` in `provider/provider.ts`: a provider entry with npm `@opencode-ai/cursor` or `cursor-opencode-provider` fails with "Cursor support was removed from oc..." instead of `Npm.add` downloading it.
+- Removed (tui): `cursorDesktopUpdate.ts`, `sidebar-tools/cursorToken.ts`, `usage/cursor.ts`; Cursor rows in `dependencies.ts`, `thirdPartyUpdates.ts`, `cliUpdate.ts`, `sidebarUsage.tsx`, `usage/{providers,plans,fetch,layout,snapshot}.ts`, `settings.ts` migration, `contextLimit.tsx`; orphaned `extraMessages`, `noteKey`, `accountSource`, `"meter"` source, `launcherName`, `tokenPath`. `normalizeUsageProviders` drops a saved `"cursor"`.
+- Removed: `cursor-runtime` from `.scripts/install.ps1`, `buildInstaller.ps1`, `.installer/oc.installer.iss`; the `providers` category from `test.ps1`/`posix/test.sh`; `testRunner.tests.ps1` fixture now `schema`. Added: `install.ps1` `$obsoleteFolders` and `.iss` `[InstallDelete]` remove an old `{app}\cursor-runtime`. `/revive` installs (`config/revive.ts`) do not remove it.
+- Kept (stock OpenCode): `ide/index.ts` Cursor IDE detection, `/init` `.cursor/rules` mention, "cursor" color theme, terminal cursor style.
+- Docs: README, FORK, SCOPE (retired row), SCRIPTS, CONTRIBUTING, SECURITY, `docs/dev/v0.3.0.md` (historical note), `vmAcceptance.md`, bug template, `oc-companion` skill; wiki `Cursor.md` deleted, 11 pages edited. Also docs/dev review: `testing.md` gained the committed-test bar and failing-test verdict table; retired reviveFasterPlan, reviveSkipBuildPlan, shellBenchPlan (pending revive live checks moved into FORK.md's revive row).
+- Risk: deleting the Cursor task test removed the only test that a writable subagent can't be resumed read-only; the check in `task.ts` remains untested.
+- Verification: `bun run typecheck` in opencode and tui: 0 errors. Edited test files: opencode 838 pass/0 fail (13 files) + btw 1 pass; tui 138 pass/0 fail (6 files); reran killall/task/instruction (62 pass) and sidebarTools/cliUpdate (78 pass). Probe (deleted): both retired npm names give `ProviderInitError` with the new message. `install.ps1` parses; its folder-removal lines removed a fake `cursor-runtime` and kept `oc.exe` in a temp dir; `testRunner.tests.ps1` passed; `test.ps1 -List` lists categories. Not run: a real install, the `.iss` compile, the TUI sidebar/update menu live.
+
+### User
+Providers
+- Cursor is no longer supported: its models, sign-in, and helper process are gone.
+- A config that still lists the Cursor provider shows an error telling you to remove it.
+Sidebar and updates
+- The usage section and update menu no longer show Cursor, and the setup companion no longer offers Cursor installs.
+- `/killall` no longer closes Cursor.
+Install
+- Installing removes the old `cursor-runtime` folder next to oc.
+
+---
+
 ## 2026-12-07 (~02:13) - v0.2.418 ratSandwiches - @ imports in instruction files - Claude Opus 5.5, medium; Build
 
 ### Agent

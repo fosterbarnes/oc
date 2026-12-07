@@ -8,7 +8,6 @@ Not ready for widespread use until 0.3.0. oc works on Windows 10 and 11, and on 
 
 - Claude Code models in `/models`, using your own Claude Code login ([how](https://github.com/fosterbarnes/oc/wiki/Claude-Code))
 - Several Claude accounts, with a usage row for each ([how](https://github.com/fosterbarnes/oc/wiki/Claude-Code#several-claude-accounts))
-- Cursor models in `/models`, using your Cursor login (beta) ([how](https://github.com/fosterbarnes/oc/wiki/Cursor))
 - `oc <folder>` opens a ready session; `occ` reopens your last one ([how](https://github.com/fosterbarnes/oc/wiki/Launching#oc-and-occ))
 - One background server shared by every window, so launches after the first are fast (beta) ([how](https://github.com/fosterbarnes/oc/wiki/Launching#background-server))
 - One session list for every project ([how](https://github.com/fosterbarnes/oc/wiki/Sessions#session-list-and-marks))
@@ -40,8 +39,8 @@ Not ready for widespread use until 0.3.0. oc works on Windows 10 and 11, and on 
 - The context % updates live during Claude Code turns
 
 ### Updates
-- Update the Claude Code, Cursor, and Codex CLIs, PowerShell 7, and WezTerm (nightly) from the oc menu under **Updates**
-- Update Claude Desktop, Cursor Desktop, and ChatGPT Desktop the same way (Windows only)
+- Update the Claude Code and Codex CLIs, PowerShell 7, and WezTerm (nightly) from the oc menu under **Updates**
+- Update Claude Desktop and ChatGPT Desktop the same way (Windows only)
 
 ### Commands and tools
 - Favorite `/commands` and skills with `ctrl+f`
@@ -64,7 +63,6 @@ Some features need extra software:
 | Feature | Needs |
 |---|---|
 | Claude Code models | Claude Code CLI (`claude`), installed and signed in |
-| Cursor models | Node.js on PATH and a Cursor account |
 | Sidebar file search | [Everything](https://www.voidtools.com/) running, with `es.exe` on PATH |
 | Scripts opening in a new tab or split | WezTerm (first) or Windows Terminal; see [Terminal](#terminal) |
 | `/revive` rebuilding oc | Bun (not 1.4.0) and a copy of oc's source |
@@ -88,8 +86,8 @@ No release has been published yet, so build oc from source: see [Developing](htt
 
 After the first release, install with `oc_v<version>_windows-x64-setup.exe` from [Releases](https://github.com/fosterbarnes/oc/releases).
 It installs oc for your user, then opens **oc Dependency Installer** to install what oc uses (PowerShell 7,
-Git, Node.js, Everything, WezTerm, the Claude Code and Codex CLIs, and optionally Cursor and the
-desktop apps)
+Git, Node.js, Everything, WezTerm, the Claude Code and Codex CLIs, and optionally the desktop
+apps)
 ([how](https://github.com/fosterbarnes/oc/wiki/Install#setup-exe)).
 
 The release zips are not an install: `opencode-v<version>-<tag>-windows-x64.zip` has `oc.exe` but not `occ.exe`, and
@@ -97,8 +95,7 @@ the `-native-windows-x64` zip is the `/update` payload (`opencode.exe` only). Fo
 
 The first launch starts the background server. Later launches connect to it, so they open faster.
 
-To use Claude Code models, install and sign in to the Claude Code CLI first. To use Cursor
-models, pick a Cursor model in `/models` and sign in through your browser.
+To use Claude Code models, install and sign in to the Claude Code CLI first.
 
 ## Behavior changes
 
@@ -124,7 +121,7 @@ How everything works is in the [wiki](https://github.com/fosterbarnes/oc/wiki):
 - [Launching](https://github.com/fosterbarnes/oc/wiki/Launching): `oc`, `occ`, the background server, `opencode`, and `/revive`
 - [Sessions](https://github.com/fosterbarnes/oc/wiki/Sessions): the session list, marks, and names
 - [Sidebar](https://github.com/fosterbarnes/oc/wiki/Sidebar): usage, files, scripts, and sub-agents
-- [Claude Code](https://github.com/fosterbarnes/oc/wiki/Claude-Code), [Claude Agent](https://github.com/fosterbarnes/oc/wiki/Claude-Agent), and [Cursor](https://github.com/fosterbarnes/oc/wiki/Cursor): using your subscriptions
+- [Claude Code](https://github.com/fosterbarnes/oc/wiki/Claude-Code), and [Claude Agent](https://github.com/fosterbarnes/oc/wiki/Claude-Agent): using your subscriptions
 - [Agents and Skills](https://github.com/fosterbarnes/oc/wiki/Agents-and-Skills): commands, skills, and per-command permissions
 - [Configuration](https://github.com/fosterbarnes/oc/wiki/Configuration): every setting oc adds, and moving settings between machines
 - [Troubleshooting](https://github.com/fosterbarnes/oc/wiki/Troubleshooting) and [FAQ](https://github.com/fosterbarnes/oc/wiki/FAQ)
@@ -138,9 +135,7 @@ How everything works is in the [wiki](https://github.com/fosterbarnes/oc/wiki):
 ## License and credits
 
 MIT, see [LICENSE](LICENSE). oc is based on [OpenCode](https://github.com/anomalyco/opencode)
-(MIT). The Cursor provider is derived from
-[oakimov/cursor-opencode-provider](https://github.com/oakimov/cursor-opencode-provider) 0.6.7
-(MIT); its license and notices are kept in `src/packages/opencode/src/provider/cursor/`.
+(MIT).
 
 oc is an unofficial project. It is not affiliated with or endorsed by the OpenCode team,
-Anthropic, Cursor, or OpenAI. You are responsible for following each provider's terms.
+Anthropic, or OpenAI. You are responsible for following each provider's terms.

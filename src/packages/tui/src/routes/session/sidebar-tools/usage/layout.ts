@@ -6,7 +6,7 @@ import { formatUsagePercent } from "./format"
 
 export type UsageLayout = "grouped" | "table"
 export type UsageTone = "text" | "muted" | "accent" | "primary" | "warning" | "error" | "track"
-/** `key` marks a clickable segment: a renewal (`plan:<provider>:<account>`) or a note. */
+/** `key` marks a clickable segment: a renewal (`plan:<provider>:<account>`). */
 export type UsageSegment = { text: string; tone: UsageTone; key?: string }
 export type UsageEntry = {
   name: string
@@ -18,8 +18,6 @@ export type UsageEntry = {
   plan?: { text: string; short: string; warn: boolean; key: string }
   /** Replaces the windows when there is no reading, such as `unavailable`. */
   note?: string
-  /** Makes the note clickable (`cursor:sign-in`). */
-  noteKey?: string
   /** Claude and Codex: candidates for the table's shared window columns. */
   table?: boolean
 }
@@ -65,7 +63,7 @@ function grouped(entries: UsageEntry[], width: number, options: { spacing: boole
     ]
     const right =
       entry.note !== undefined
-        ? { text: entry.note, tone: "muted" as const, key: entry.noteKey }
+        ? { text: entry.note, tone: "muted" as const }
         : entry.plan && planSegment(entry.plan, entry.plan.text)
     return [
       ...(options.spacing && index > 0 ? [BLANK] : []),
@@ -118,7 +116,7 @@ function table(entries: UsageEntry[], width: number, options: { spacing: boolean
       { text: entry.name.padEnd(nameWidth), tone: "text" },
       entry.active ? { text: " «", tone: "warning" } : { text: "  ", tone: "text" },
     ]
-    if (entry.note !== undefined) return [...head, { text: ` ${entry.note}`, tone: "muted", key: entry.noteKey }]
+    if (entry.note !== undefined) return [...head, { text: ` ${entry.note}`, tone: "muted" }]
     return [
       ...head,
       ...entry.windows.flatMap(
