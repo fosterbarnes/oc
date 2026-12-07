@@ -5,7 +5,8 @@
 # prePush.ps1 and push.ps1 quietly, pushes the wiki clone, then reports.
 # -Tags prints 10 candidate version tags; -SetTag writes the one the user picked.
 # -Wiki pushes only the wiki clone (after a wiki rebase conflict was resolved by hand).
-param([switch]$Context, [switch]$Tags, [string]$SetTag, [switch]$Wiki)
+# -Quick pushes docs and repo metadata only: plain line 1, no build notes, tag, checks or wiki.
+param([switch]$Context, [switch]$Tags, [string]$SetTag, [switch]$Wiki, [switch]$Quick)
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\scriptHelper.ps1"
 Set-Location -LiteralPath $repoRoot
@@ -69,6 +70,60 @@ $unpushed = @(git log '@{u}..HEAD' --format=%s)
 if ($LASTEXITCODE) { throw 'git log @{u}..HEAD failed: the branch needs an upstream.' }
 $strangers = @($unpushed | Where-Object { $_ -notlike 'checkpoint:*' })
 
+# Folds checkpoint commits, runs each script in-process (closeOut is a no-op when not the -File
+# entry; log tail printed only on failure), then reports the pushed commit.
+function invokePushScripts {
+    param([Parameter(Mandatory)][string[]]$Scripts)
+    if ($unpushed) {
+        runNativeCommand git @('reset', '--soft', '@{u}') 'git reset --soft @{u} (fold checkpoints)'
+        if (git log '@{u}..HEAD' --format=%s) { throw 'Checkpoint fold left commits ahead of the upstream.' }
+        Write-Host "Folded $($unpushed.Count) checkpoint commit(s); their changes are staged."
+    }
+    foreach ($step in $Scripts) {
+        $log = [Collections.Generic.List[string]]::new()
+        try { & "$PSScriptRoot\$step.ps1" *>&1 | ForEach-Object { $log.Add("$_") } }
+        catch {
+            $log | Select-Object -Last 40
+            throw "$step.ps1 failed: $_"
+        }
+        Write-Host "$step.ps1 passed."
+    }
+    Set-Location -LiteralPath $repoRoot
+    Write-Host "--- pushed $(git rev-parse --short=7 HEAD) to origin/$(git branch --show-current)"
+    git show -s --format=%B HEAD
+    git show --name-status --format= HEAD
+}
+
+# Quick push: every path changed since the upstream must be docs or repo metadata; anything else
+# needs the full push (version, build notes, checks, wiki).
+if ($Quick) {
+    $blockers = @(@(git -c core.quotepath=false diff --name-only '@{u}') + @(git -c core.quotepath=false ls-files -o --exclude-standard) |
+        Where-Object { $_ -and $_ -notmatch '(\.md$|^\.gitignore$|^\.gitattributes$|^LICENSE(\.\w+)?$|^\.github/FUNDING\.yml$)' })
+    if ($Context) {
+        Write-Host "branch: $(git branch --show-current)"
+        Write-Host 'steps: message, push'
+        Write-Host 'line 1: a plain summary, 72 characters or fewer, no version or tag; body optional'
+        Write-Host 'message file: buildNotes.txt at the repo root (git-ignored)'
+        Write-Host '--- status'
+        git status --short 2>$null
+        Write-Host '--- last 10 subjects'
+        git log -10 --format=%s
+        if ($unpushed -and -not $strangers) { Write-Host "NOTE: $($unpushed.Count) checkpoint commit(s) will be folded into this push." }
+        if ($strangers) { Write-Host "ACTION: unpushed commits that are not checkpoints; ask the user before pushing: $($strangers -join ' | ')" }
+        if ($blockers) { Write-Host "ACTION: not a quick push (docs and repo metadata only); use the full push. Changed: $($blockers -join ', ')" }
+        if ($notesChanged) { Write-Host 'WARN: buildNotes.txt already holds a new message; overwrite it.' }
+        return
+    }
+    if ($strangers) { throw "Unpushed commits that are not checkpoints: $($strangers -join ' | '). Ask the user." }
+    if ($blockers) { throw "Not a quick push (docs and repo metadata only); use the full push. Changed: $($blockers -join ', ')" }
+    if (-not $notesChanged) { throw 'buildNotes.txt (repo root) has no new message: missing, empty, or line 1 matches the last commit; write the new message first.' }
+    $subject = @([IO.File]::ReadAllLines($buildNotes))[0].Trim()
+    if ($subject.Length -gt 72) { throw "Line 1 is $($subject.Length) characters; the limit is 72." }
+    if ($subject -match '[^\x20-\x7E]') { throw 'Line 1 must be plain ASCII.' }
+    invokePushScripts @('push')
+    return
+}
+
 if ($Context) {
     Write-Host "branch: $(git branch --show-current)  version: $current $tagWord"
     Write-Host "steps: $($steps -join ', ')"
@@ -107,25 +162,5 @@ if ($lines.Count -lt 3 -or $lines[1].Trim() -or -not ($lines[2..($lines.Count - 
     throw 'buildNotes.txt needs line 1, one blank line, then a non-empty body.'
 }
 
-if ($unpushed) {
-    runNativeCommand git @('reset', '--soft', '@{u}') 'git reset --soft @{u} (fold checkpoints)'
-    if (git log '@{u}..HEAD' --format=%s) { throw 'Checkpoint fold left commits ahead of the upstream.' }
-    Write-Host "Folded $($unpushed.Count) checkpoint commit(s); their changes are staged."
-}
-
-# Run each script in-process (closeOut is a no-op when not the -File entry); print the tail only on failure.
-foreach ($step in 'prePush', 'push') {
-    $log = [Collections.Generic.List[string]]::new()
-    try { & "$PSScriptRoot\$step.ps1" *>&1 | ForEach-Object { $log.Add("$_") } }
-    catch {
-        $log | Select-Object -Last 40
-        throw "$step.ps1 failed: $_"
-    }
-    Write-Host "$step.ps1 passed."
-}
-
-Set-Location -LiteralPath $repoRoot
-Write-Host "--- pushed $(git rev-parse --short=7 HEAD) to origin/$(git branch --show-current)"
-git show -s --format=%B HEAD
-git show --name-status --format= HEAD
+invokePushScripts @('prePush', 'push')
 if ($settings.wiki) { pushWiki }

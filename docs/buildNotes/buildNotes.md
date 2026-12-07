@@ -131,6 +131,23 @@ Budget (AGENTS.md "Build notes"): at most 80 lines and 12 KB. Current invariants
 
 ---
 
+## 2026-12-07 (~18:18) - v0.2.421 nachoGoober - agentPush -Quick for docs-only pushes - Claude Opus 5.5, default reasoning; Build
+
+### Agent
+- Meta: Claude Opus 5.5; default reasoning; Build; completed
+- Version: 0.2.421 nachoGoober
+- Added `-Quick` to `.scripts/agentPush.ps1`: when every path changed since `@{u}` (diff plus untracked) is `*.md`, `.gitignore`, `.gitattributes`, `LICENSE` or `.github/FUNDING.yml`, it skips build notes, tag, version check, prePush and wiki; line 1 plain (72 chars, ASCII), body optional; runs only `push.ps1`. Anything else stops with "not a quick push". Same change in ciaGoober, musicApp, brownNote, pwsh72exe, updatePwsh, JFFZ; harness `agent-push` skill gained a "Quick push" section.
+- Moved checkpoint fold, script loop and report into `invokePushScripts` (shared by full and quick paths); wiki push stays after the full path only.
+- Documented `-Quick` in `docs/dev/commitMessage.md`.
+- Kept: oc bumps on every code change (user 2026-12-07: oc is a custom case), so this script change bumped 0.2.420 -> 0.2.421.
+- Verification: ciaGoober copy probed in a throwaway clone with a local bare remote (README quick push landed with a plain subject; non-doc file and 80-char subject refused; checkpoint folded). Here: `-Context -Quick` refused this script change; `-Context` unchanged.
+
+### User
+Agent push
+- Agent pushes of docs-only edits can use a quick mode: a plain commit message, no version line, no build, no wiki push.
+
+---
+
 ## 2026-12-07 (~15:34) - v0.2.420 rebeccaObv - Modular agentPush steps - Claude Opus 5.5, medium; Build
 
 ### Agent
