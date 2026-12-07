@@ -131,6 +131,29 @@ Budget (AGENTS.md "Build notes"): at most 80 lines and 12 KB. Current invariants
 
 ---
 
+## 2026-12-07 (~02:13) - v0.2.418 ratSandwiches - @ imports in instruction files - Claude Opus 5.5, medium; Build
+
+### Agent
+- Meta: Claude Opus 5.5; medium; Build; completed
+- Version: 0.2.418 ratSandwiches
+- Added `withImports` in `packages/opencode/src/session/instruction.ts`: a line that is only `@path` is replaced by that file's text, like Claude Code's CLAUDE.md. Paths: `~/`, relative to the importing file, or absolute. Depth limit 5 (`MAX_IMPORT_DEPTH`), cycles safe, lines inside code fences ignored, a missing file leaves its line as written.
+- Changed `render`: reads files concurrently, expands one at a time with a shared `seen` set (pathKeys), so a file imported by several instruction files, or both listed and imported, arrives once, with the first file in load order.
+- Changed `claudeCode`: passes the CLI-loaded set (`~/.claude/CLAUDE.md`, its imports, project AGENTS/CLAUDE) as `delivered`, so imports of those files are dropped for `claude-code/*` models.
+- Changed `base` and `resolve` (nested AGENTS.md on read) to expand imports too; `resolve` skips imports of system files.
+- Added `_LOCAL_DIR` in `packages/core/src/util/ocItems.ts`: a config root's `local/` folder is machine-only. `collect` never reads it (not in `_FILE_DIRS`, unchanged); `assertSafe` now refuses any files item writing under `local/`, so sync and `.ocpack` import can't carry one machine's files to another. Used for `~/.config/opencode/local/machine.md`, which each machine's shared AGENTS.md imports. FORK.md sync row and wiki `Configuration.md` updated.
+- Added test `local/ is never collected and apply refuses to write into it` (`core/test/util/ocItems.test.ts`): guards the machine-only contract.
+- Why: user's harness rules repo (`~/Documents/GitHub/harness`) feeds every harness through `@` import lists; global `~/.config/opencode/AGENTS.md` is now 4 imports and `opencode.jsonc` `instructions` is empty (user config, not shipped).
+- Verification: throwaway probe 3/3 (expansion incl. cycle, missing and fenced lines kept, listed+imported once, claudeCode drops CLI imports), deleted. `test/session/instruction.test.ts` 10/10. Typecheck clean. Live after `/revive`: `oc run` GPT 6.1 saw core and oc sections with no raw `@` lines; Claude Haiku 5.5 saw the core once plus `oc-claude.md` and the Claude adapter. Nested import through `local/machine.md`: GPT 6.1 and Claude Haiku in oc, and the Claude CLI, see only the Windows machine file. `ocItems.test.ts` 13 pass / 4 skip (Windows), core typecheck clean; the local guard is not live until the next `/revive`.
+
+### User
+Instructions
+- Instruction files (global or project AGENTS.md, config instructions) can now pull in other files with a line like `@~/path/to/rules.md`, the same way Claude Code's CLAUDE.md does.
+- A file pulled in from more than one place is only sent to the model once.
+Sync
+- The `~/.config/opencode/local` folder now belongs to one machine: settings sync and import never copy it or write into it.
+
+---
+
 ## 2026-12-03 (~09:08) - v0.2.417 serviceHorse - Drop stale syncFreeSubs comment - Claude Opus 5.5, low; Agent
 
 ### Agent

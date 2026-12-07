@@ -246,6 +246,26 @@ describe("collect and apply on disk", () => {
     files: [{ path: `commands/${file}`, text: "new" }],
   })
 
+  // local/ holds this machine's own files (machine rules): never collected, never written by sync or packs.
+  test("local/ is never collected and apply refuses to write into it", async () => {
+    const local = path.join(Global.Path.config, "local", "machine.md")
+    await fs.mkdir(path.dirname(local), { recursive: true })
+    await fs.writeFile(local, "this machine")
+    const ids = (await OcItems.collect()).items.map((item) => item.id)
+    expect(ids.filter((id) => id.includes("local"))).toEqual([])
+    const item: OcItems.Item = {
+      kind: "files",
+      id: "instruction:config:local/machine.md",
+      category: "instruction",
+      label: "local/machine.md",
+      code: false,
+      root: "config",
+      files: [{ path: "local/machine.md", text: "other machine" }],
+    }
+    await expect(OcItems.apply([item], { backupRoot: path.join(root, "backups") })).rejects.toThrow(/machine-only/)
+    expect(await fs.readFile(local, "utf8")).toBe("this machine")
+  })
+
   test.skipIf(process.platform === "win32")(
     "apply refuses a link that resolves outside the allowed roots",
     async () => {

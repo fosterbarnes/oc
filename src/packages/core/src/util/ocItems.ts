@@ -92,6 +92,11 @@ const _MACHINE_OC_KEYS = new Set([
   "mirror",
 ])
 
+// `local/` in a config root holds this machine's own files, such as the machine rules that every harness's
+// AGENTS.md imports. `collect` never reads it (not in `_FILE_DIRS`), and `assertSafe` refuses any item
+// that would write into it, so neither sync nor an imported pack can carry one machine's files to another.
+const _LOCAL_DIR = "local"
+
 // Every read-modify-write of oc.json (server settings writes and sync applies) holds this lock.
 export const OC_CONFIG_LOCK = "oc-config"
 // Every write of tui.json (TUI settings writes and sync applies) holds this lock. A caller that needs
@@ -901,12 +906,16 @@ async function retryBusy<T>(run: () => Promise<T>, attempt = 0): Promise<T> {
   })
 }
 
-// Items come from files and other machines: nothing may write outside its root or touch
-// machine-only oc.json keys.
+// Items come from files and other machines: nothing may write outside its root, into its machine-only
+// `local/` folder, or touch machine-only oc.json keys.
 function assertSafe(item: Item) {
   if (item.kind === "files") {
     if (!_ROOTS.has(item.root)) throw new Error(`Unknown root in ${item.id}`)
-    for (const file of item.files) filePath(item.root, file.path)
+    for (const file of item.files) {
+      if (file.path.split("/")[0]?.toLowerCase() === _LOCAL_DIR)
+        throw new Error(`${item.id} writes to local/, which is machine-only`)
+      filePath(item.root, file.path)
+    }
     return
   }
   if (!_KEY_FILES.has(item.file) || item.path.length === 0) throw new Error(`Unknown settings file in ${item.id}`)

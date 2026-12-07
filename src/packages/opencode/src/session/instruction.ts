@@ -35,6 +35,9 @@ function extract(messages: SessionV1.WithParts[]) {
 const isUrl = (item: string) => item.startsWith("https://") || item.startsWith("http://")
 const CLAUDE_IMPORT = /(?:^|\s)@(\S+)/g
 const pathKey = (item: string) => (process.platform === "win32" ? path.resolve(item).toLowerCase() : path.resolve(item))
+// A line that is only `@path` imports that file, like Claude Code's CLAUDE.md imports; same depth limit of 5.
+const IMPORT_LINE = /^@(\S+)$/
+const MAX_IMPORT_DEPTH = 5
 
 export interface Interface {
   readonly clear: (messageID: MessageID) => Effect.Effect<void>
@@ -125,6 +128,35 @@ const layer: Layer.Layer<
       return yield* fs.readFileString(filepath).pipe(Effect.catch(() => Effect.succeed("")))
     })
 
+    const importTarget = (raw: string, from: string) =>
+      raw.startsWith("~/") ? path.join(global.home, raw.slice(2)) : path.resolve(path.dirname(from), raw)
+
+    // Replaces each import line with the imported file's text, recursively. `seen` holds the pathKeys already
+    // delivered: their imports are dropped, so a file shared by several instruction files arrives once. A missing
+    // file leaves its line as written, and lines inside code fences are never imports.
+    const withImports = (text: string, file: string, seen: Set<string>, depth = 0): Effect.Effect<string> =>
+      Effect.gen(function* () {
+        const lines: string[] = []
+        let fence = false
+        for (const line of text.split("\n")) {
+          if (line.trimStart().startsWith("```")) fence = !fence
+          const match = fence || depth >= MAX_IMPORT_DEPTH ? null : IMPORT_LINE.exec(line.trim())
+          if (!match) {
+            lines.push(line)
+            continue
+          }
+          const target = importTarget(match[1], file)
+          if (seen.has(pathKey(target))) continue
+          if (!(yield* fs.existsSafe(target))) {
+            lines.push(line)
+            continue
+          }
+          seen.add(pathKey(target))
+          lines.push((yield* withImports(yield* read(target), target, seen, depth + 1)).trimEnd())
+        }
+        return lines.join("\n")
+      })
+
     const fetch = Effect.fnUntraced(function* (url: string) {
       const res = yield* http.execute(HttpClientRequest.get(url)).pipe(
         Effect.timeout(5000),
@@ -173,10 +205,14 @@ const layer: Layer.Layer<
       return paths
     })
 
-    const render = Effect.fnUntraced(function* (paths: string[], model?: string) {
+    // `delivered`: files the reader already has (the Claude Code CLI's own), so imports of them are dropped.
+    const render = Effect.fnUntraced(function* (paths: string[], model?: string, delivered: Iterable<string> = []) {
       const urls = (yield* entries(model)).filter((item): item is string => typeof item === "string" && isUrl(item))
 
-      const files = yield* Effect.forEach(paths, read, { concurrency: 8 })
+      const raw = yield* Effect.forEach(paths, read, { concurrency: 8 })
+      const seen = new Set([...paths, ...delivered].map(pathKey))
+      // One at a time, so a shared import stays with the first file in load order.
+      const files = yield* Effect.forEach(paths, (item, i) => withImports(raw[i], item, seen))
       const remote = yield* Effect.forEach(urls, fetch, { concurrency: 4 })
 
       return [
@@ -203,7 +239,7 @@ const layer: Layer.Layer<
       )
       const loaded = new Set([memory, ...imports, ...project.flat()].map(pathKey))
       const paths = Array.from(yield* systemPaths(model)).filter((item) => !loaded.has(pathKey(item)))
-      return yield* render(paths, model)
+      return yield* render(paths, model, loaded)
     })
 
     const base = Effect.fn("Instruction.base")(function* (model: string) {
@@ -211,7 +247,7 @@ const layer: Layer.Layer<
       if (!entry || typeof entry === "string") return undefined
       const [file] = yield* expand(entry.base)
       if (!file) return undefined
-      return (yield* read(file)) || undefined
+      return (yield* withImports(yield* read(file), file, new Set([pathKey(file)]))) || undefined
     })
 
     const find = Effect.fn("Instruction.find")(function* (dir: string) {
@@ -257,7 +293,7 @@ const layer: Layer.Layer<
         }
 
         set.add(found)
-        const content = yield* read(found)
+        const content = yield* withImports(yield* read(found), found, new Set([...sys, found].map(pathKey)))
         if (content) {
           results.push({ filepath: found, content: `Instructions from: ${found}\n${content}` })
         }
