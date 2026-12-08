@@ -4,5 +4,6 @@
   "version": true,
   "tags": true,
   "tests": true,
-  "wiki": "../oc.wiki"
+  "wiki": "../oc.wiki",
+  "appPaths": "^(src/|\\.installer/|\\.install\\.ps1$)"
 }
