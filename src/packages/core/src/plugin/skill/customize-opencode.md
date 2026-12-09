@@ -37,17 +37,17 @@ already-loaded config until then.
 
 ## Where files live
 
-| Scope                         | Path                                                                                                                      |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Project config                | `./opencode.json`, `./opencode.jsonc`, or `.opencode/opencode.json` (opencode walks up from the cwd to the worktree root) |
-| Global config                 | `~/.config/opencode/opencode.json` or `~/.config/opencode/opencode.jsonc` (NOT `~/.opencode/`)                            |
-| Project agents                | `.opencode/agent/<name>.md` or `.opencode/agents/<name>.md`                                                               |
-| Global agents                 | `~/.config/opencode/agent(s)/<name>.md`                                                                                   |
-| Project commands              | `.opencode/command/<name>.md` or `.opencode/commands/<name>.md`                                                           |
-| Global commands               | `~/.config/opencode/command(s)/<name>.md`                                                                                 |
-| Project skills                | `.opencode/skill(s)/<name>/SKILL.md`                                                                                      |
-| Global skills                 | `~/.config/opencode/skill(s)/<name>/SKILL.md`                                                                             |
-| External skills (auto-loaded) | `~/.claude/skills/<name>/SKILL.md`, `~/.agents/skills/<name>/SKILL.md`                                                    |
+| Scope                         | Path                                                                                                                                                                                                                         |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Project config                | `./opencode.json`, `./opencode.jsonc`, or `.opencode/opencode.json` (opencode walks up from the cwd to the worktree root)                                                                                                    |
+| Global config                 | `~/.config/opencode/opencode.json` or `~/.config/opencode/opencode.jsonc` (NOT `~/.opencode/`)                                                                                                                               |
+| Project agents                | `.opencode/agent/<name>.md` or `.opencode/agents/<name>.md`                                                                                                                                                                  |
+| Global agents                 | `~/.config/opencode/agent(s)/<name>.md`                                                                                                                                                                                      |
+| Project commands              | `.opencode/command/<name>.md` or `.opencode/commands/<name>.md`                                                                                                                                                              |
+| Global commands               | `~/.config/opencode/command(s)/<name>.md`                                                                                                                                                                                    |
+| Project skills                | `.opencode/skill(s)/<name>/SKILL.md`                                                                                                                                                                                         |
+| Global skills                 | `~/.config/opencode/skill(s)/<name>/SKILL.md`                                                                                                                                                                                |
+| External skills (auto-loaded) | `.claude/skills` and `.agents/skills` from the cwd up to the worktree root; `~/.agents/skills` (`skills.agents`, default on); `~/.claude/skills/<name>/SKILL.md` only, no deeper folders (`skills.claude_code`, default off) |
 
 Configs from each scope are deep-merged. Project overrides global. Unknown
 top-level keys in `opencode.json` are rejected with `ConfigInvalidError`.
@@ -72,7 +72,9 @@ Every field is optional.
 
   "skills": {
     "paths": [".opencode/skills", "/abs/path/to/skills"],
-    "urls": ["https://example.com/.well-known/skills/"]
+    "urls": ["https://example.com/.well-known/skills/"],
+    "claude_code": false,
+    "agents": true
   },
 
   "references": {
@@ -160,7 +162,8 @@ Shape notes worth being explicit about:
 
 ## Skills
 
-opencode's skill loader scans for `**/SKILL.md` inside skill directories. The
+opencode's skill loader scans for `**/SKILL.md` inside skill directories
+(`~/.claude/skills` is the exception: only `<name>/SKILL.md` there). The
 file is named `SKILL.md` exactly, and lives in its own folder named after the
 skill:
 

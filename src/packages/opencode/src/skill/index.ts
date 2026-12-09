@@ -22,6 +22,9 @@ import { escapeHtml } from "@/util/html"
 const CLAUDE_EXTERNAL_DIR = ".claude"
 const AGENTS_EXTERNAL_DIR = ".agents"
 const EXTERNAL_SKILL_PATTERN = "skills/**/SKILL.md"
+// Claude Code reads only direct children of ~/.claude/skills. Deeper folders there hold its own
+// claude.ai copies (`synced/<account>/`, `.trash/`), which need Claude-only tools.
+const CLAUDE_GLOBAL_SKILL_PATTERN = "skills/*/SKILL.md"
 const OPENCODE_SKILL_PATTERN = "{skill,skills}/**/SKILL.md"
 const SKILL_PATTERN = "**/SKILL.md"
 
@@ -145,16 +148,27 @@ const discoverRoots = Effect.fnUntraced(function* (
   worktree: string,
 ) {
   const roots: Fingerprint.Root[] = []
+  const cfg = yield* config.get()
 
   const externalDirs: string[] = []
   if (!disableExternalSkills) {
     if (!disableClaudeCodeSkills) externalDirs.push(CLAUDE_EXTERNAL_DIR)
     externalDirs.push(AGENTS_EXTERNAL_DIR)
 
-    for (const dir of externalDirs) {
+    // The `skills.claude_code` / `skills.agents` toggles cover only the global folders; a project's
+    // own .claude/.agents skill folders below still load. ~/.claude/skills is off by default: it
+    // holds the Claude desktop app's synced skills, which need Claude-only tools.
+    const globalDirs = externalDirs.filter((dir) =>
+      dir === CLAUDE_EXTERNAL_DIR ? cfg.skills?.claude_code === true : cfg.skills?.agents !== false,
+    )
+    for (const dir of globalDirs) {
       const root = path.join(global.home, dir)
       if (!(yield* fsys.isDir(root))) continue
-      roots.push({ dir: root, pattern: EXTERNAL_SKILL_PATTERN, dot: true })
+      roots.push(
+        dir === CLAUDE_EXTERNAL_DIR
+          ? { dir: root, pattern: CLAUDE_GLOBAL_SKILL_PATTERN }
+          : { dir: root, pattern: EXTERNAL_SKILL_PATTERN, dot: true },
+      )
     }
 
     const upDirs = yield* fsys
@@ -163,7 +177,12 @@ const discoverRoots = Effect.fnUntraced(function* (
 
     // `up` is nearest-first and later roots win, so push outer directories first. Keep target
     // order within each directory so .agents still overrides .claude there.
-    const byParent = Map.groupBy(upDirs, (root) => path.dirname(root))
+    // Outside a git repo the walk can reach the home folder, whose folders are the global ones above.
+    const byParent = Map.groupBy(
+      // `path.relative` is case-insensitive on Windows, where the two spellings may differ.
+      upDirs.filter((root) => path.relative(global.home, path.dirname(root)) !== ""),
+      (root) => path.dirname(root),
+    )
     for (const root of [...byParent.values()].toReversed().flat()) {
       roots.push({ dir: root, pattern: EXTERNAL_SKILL_PATTERN, dot: true })
     }
@@ -173,7 +192,6 @@ const discoverRoots = Effect.fnUntraced(function* (
     roots.push({ dir, pattern: OPENCODE_SKILL_PATTERN })
   }
 
-  const cfg = yield* config.get()
   for (const item of cfg.skills?.paths ?? []) {
     const expanded = item.startsWith("~/") ? path.join(global.home, item.slice(2)) : item
     const dir = path.isAbsolute(expanded) ? expanded : path.join(directory, expanded)

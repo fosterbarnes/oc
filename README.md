@@ -110,6 +110,8 @@ Things that work differently from stock OpenCode:
 - **oc sessions are named `<folder> - <task>`** after your first prompt, using `/rename`'s model.
 - **Sending a prompt marks the session in progress.** Agents can't mark it complete or failed
   unless you allow it ([how](https://github.com/fosterbarnes/oc/wiki/Sessions#session-list-and-marks)).
+- **Claude Code's global skills (`~/.claude/skills`) don't load by default.** Turn them on with
+  **Claude Code skills** in `ctrl+o` ([more](https://github.com/fosterbarnes/oc/wiki/Agents-and-Skills#commands-and-skills)).
 - **No desktop app, web app, or opencode.ai services.** [SCOPE.md](SCOPE.md) lists everything oc
   leaves out or plans for later.
 

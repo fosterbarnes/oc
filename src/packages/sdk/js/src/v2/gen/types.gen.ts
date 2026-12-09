@@ -2032,6 +2032,8 @@ export type Config = {
   skills?: {
     paths?: Array<string>
     urls?: Array<string>
+    claude_code?: boolean
+    agents?: boolean
   }
   references?: {
     [key: string]: string | ConfigV2ReferenceGit | ConfigV2ReferenceLocal

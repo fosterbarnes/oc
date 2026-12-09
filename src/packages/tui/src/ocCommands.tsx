@@ -1248,6 +1248,35 @@ export function createOcCommands(input: {
         group: "Tools",
         run: () => void undoImport(toast, sdk.client),
       },
+      // Global skill folders of other harnesses (opencode `skill/index.ts` `discoverRoots`). A global config
+      // update reloads every instance, so the skill list changes without a restart.
+      ...(
+        [
+          { key: "claude_code", name: "oc.skills_claude_code", title: "Claude Code skills", fallback: false },
+          { key: "agents", name: "oc.skills_agents", title: "Codex / Agents skills", fallback: true },
+        ] as const
+      ).map((item) => {
+        const enabled = () => sync.data.config.skills?.[item.key] ?? item.fallback
+        return {
+          name: item.name,
+          title: item.title,
+          category: "oc",
+          group: "Tools",
+          get desc() {
+            return enabled() ? "on" : "off"
+          },
+          run: async () => {
+            const next = !enabled()
+            dialog.clear()
+            const result = await sdk.client.global.config.update({ config: { skills: { [item.key]: next } } })
+            if (result.error) {
+              toast.show({ message: `Failed to save ${item.title}: ${String(result.error)}`, variant: "error" })
+              return
+            }
+            toast.show({ message: `${item.title}: ${next ? "on" : "off"}`, variant: "success" })
+          },
+        }
+      }),
       {
         name: "oc.jev_key",
         title: "Jev key",

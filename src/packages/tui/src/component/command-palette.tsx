@@ -82,7 +82,16 @@ const _COMMAND_RANK = rankOf(
     ],
     ["oc.home_dir", "oc.home_dir_sort", "oc.oc_dir"],
     ["server.restart", "server.shutdown", "oc.server_startup", "oc.killall", "oc.process_report"],
-    ["oc.sync", "oc.mirror", "oc.import", "oc.export", "oc.import_undo", "oc.jev_key"],
+    [
+      "oc.sync",
+      "oc.mirror",
+      "oc.import",
+      "oc.export",
+      "oc.import_undo",
+      "oc.skills_claude_code",
+      "oc.skills_agents",
+      "oc.jev_key",
+    ],
     ["oc.about"],
   ].flat(),
 )

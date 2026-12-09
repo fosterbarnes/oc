@@ -24633,6 +24633,12 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "claude_code": {
+                "type": "boolean"
+              },
+              "agents": {
+                "type": "boolean"
               }
             },
             "additionalProperties": false

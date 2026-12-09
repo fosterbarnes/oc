@@ -1,4 +1,4 @@
-import { describe, expect } from "bun:test"
+import { afterAll, describe, expect } from "bun:test"
 import { LayerNode } from "@opencode-ai/core/effect/layer-node"
 import { Effect, Layer } from "effect"
 import { Skill } from "../../src/skill"
@@ -9,7 +9,13 @@ import { Config } from "../../src/config/config"
 import { CrossSpawnSpawner } from "@opencode-ai/core/cross-spawn-spawner"
 import { FSUtil } from "@opencode-ai/core/fs-util"
 import { Global } from "@opencode-ai/core/global"
-import { provideInstance, provideTmpdirInstance, testInstanceStoreLayer, tmpdir } from "../fixture/fixture"
+import {
+  provideInstance,
+  provideTmpdirInstance,
+  testInstanceStoreLayer,
+  tmpdir,
+  tmpdirScoped,
+} from "../fixture/fixture"
 import { testEffect } from "../lib/effect"
 import path from "path"
 import fs from "fs/promises"
@@ -49,6 +55,21 @@ This skill is loaded from the global home directory.
   )
 }
 
+function writeSkill(skillsDir: string, name: string) {
+  return Bun.write(
+    path.join(skillsDir, name, "SKILL.md"),
+    `---\nname: ${name}\ndescription: ${name}.\n---\n\n# ${name}\n`,
+  )
+}
+
+const listSkillNames = Effect.gen(function* () {
+  const skill = yield* Skill.Service
+  return (yield* skill.all())
+    .filter((s) => s.location !== "<built-in>")
+    .map((s) => s.name)
+    .toSorted()
+})
+
 const withHome = <A, E, R>(home: string, self: Effect.Effect<A, E, R>) =>
   Effect.acquireUseRelease(
     Effect.sync(() => {
@@ -62,6 +83,27 @@ const withHome = <A, E, R>(home: string, self: Effect.Effect<A, E, R>) =>
         process.env.OPENCODE_TEST_HOME = prev
       }),
   )
+
+// `Global.home` is read when the layer is built (`withHome` does not move it), so the global folder
+// toggle tests get a layer with a home of their own. The home is a git repo, so a walk up from a
+// folder inside it stops there instead of reaching the real home.
+const toggleHome = await tmpdir({ git: true })
+afterAll(() => toggleHome[Symbol.asyncDispose]())
+await Promise.all([
+  writeSkill(path.join(toggleHome.path, ".claude", "skills"), "global-claude-skill"),
+  writeSkill(path.join(toggleHome.path, ".agents", "skills"), "global-agent-skill"),
+  // Claude Code's own claude.ai copies: never loaded, even with skills.claude_code on.
+  writeSkill(path.join(toggleHome.path, ".claude", "skills", "synced", "account_org"), "synced-claude-skill"),
+  writeSkill(path.join(toggleHome.path, ".claude", "skills", ".trash", "1234"), "trashed-claude-skill"),
+])
+const itWithHome = testEffect(
+  Layer.mergeAll(
+    LayerNode.compile(Skill.node, [[Global.node, Global.layerWith({ home: toggleHome.path })]]),
+    node,
+    testInstanceStoreLayer,
+  ),
+)
+const namesIn = (project: string) => listSkillNames.pipe(provideInstance(project))
 
 describe("skill", () => {
   it.effect("formats verbose locations as XML-safe filesystem paths", () =>
@@ -270,10 +312,10 @@ description: A skill in the .claude/skills directory.
     ),
   )
 
-  it.live("discovers global skills from ~/.claude/skills/ directory", () =>
+  it.live("discovers global skills from ~/.claude/skills/ directory when skills.claude_code is on", () =>
     Effect.gen(function* () {
       const tmp = yield* Effect.acquireRelease(
-        Effect.promise(() => tmpdir({ git: true })),
+        Effect.promise(() => tmpdir({ git: true, config: { skills: { claude_code: true } } })),
         (tmp) => Effect.promise(() => tmp[Symbol.asyncDispose]()),
       )
 
@@ -291,6 +333,44 @@ description: A skill in the .claude/skills directory.
           }).pipe(provideInstance(tmp.path))
         }),
       )
+    }),
+  )
+
+  itWithHome.live("skips global ~/.claude/skills by default and keeps project .claude/skills", () =>
+    Effect.gen(function* () {
+      const project = yield* tmpdirScoped({ git: true })
+      yield* Effect.promise(() => writeSkill(path.join(project, ".claude", "skills"), "project-claude-skill"))
+      expect(yield* namesIn(project)).toEqual(["global-agent-skill", "project-claude-skill"])
+    }),
+  )
+
+  itWithHome.live("skips global ~/.agents/skills when skills.agents is off and keeps project .agents/skills", () =>
+    Effect.gen(function* () {
+      const project = yield* tmpdirScoped({ git: true, config: { skills: { agents: false } } })
+      yield* Effect.promise(() => writeSkill(path.join(project, ".agents", "skills"), "project-agent-skill"))
+      expect(yield* namesIn(project)).toEqual(["project-agent-skill"])
+    }),
+  )
+
+  itWithHome.live("loads each global folder only when its toggle is on", () =>
+    Effect.gen(function* () {
+      const namesWith = (skills: { claude_code: boolean; agents: boolean }) =>
+        tmpdirScoped({ git: true, config: { skills } }).pipe(Effect.flatMap(namesIn))
+      expect(yield* namesWith({ claude_code: true, agents: true })).toEqual([
+        "global-agent-skill",
+        "global-claude-skill",
+      ])
+      expect(yield* namesWith({ claude_code: true, agents: false })).toEqual(["global-claude-skill"])
+      expect(yield* namesWith({ claude_code: false, agents: true })).toEqual(["global-agent-skill"])
+      expect(yield* namesWith({ claude_code: false, agents: false })).toEqual([])
+    }),
+  )
+
+  itWithHome.live("does not load ~/.claude/skills through the walk up from a folder under home", () =>
+    Effect.gen(function* () {
+      const project = path.join(toggleHome.path, "work", "app")
+      yield* Effect.promise(() => fs.mkdir(project, { recursive: true }))
+      expect(yield* namesIn(project)).toEqual(["global-agent-skill"])
     }),
   )
 

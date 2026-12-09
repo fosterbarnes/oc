@@ -131,6 +131,45 @@ Budget (AGENTS.md "Build notes"): at most 80 lines and 12 KB. Current invariants
 
 ---
 
+## 2026-12-09 (~16:21) - v0.2.422 walgreensMeatballs - Global Claude skills: direct children only - Claude Opus 5.5, default reasoning; Build
+
+### Agent
+- Meta: Claude Opus 5.5; default reasoning; Build; completed
+- Version: 0.2.422 walgreensMeatballs (same session as the toggle entry below; no second bump)
+- Changed `skill/index.ts` `discoverRoots`: global `~/.claude` root uses `CLAUDE_GLOBAL_SKILL_PATTERN` `skills/*/SKILL.md`, no `dot`, matching Claude Code; drops its claude.ai copies (`synced/<account>_<org>/`, `.trash/`, `synced/<id>/.staging`). Project `.claude` and all `.agents` roots keep `skills/**/SKILL.md` with `dot: true`.
+- Note: upstream `dot: true` is a leftover from ae67f43ff0 / abc7eed92b (glob once started outside `.claude`); upstream docs `skills.mdx` already promise `*/SKILL.md`.
+- Kept `dot: true` on other external roots: user chose to leave out the hidden-folder skip there (no hidden dirs in `~/.agents/skills` on this PC; Codex skips them). Revisit if one appears.
+- Second opinion (Opus 5.5 subagent, xhigh) agreed; it reported `synced/` and `.trash/` are written by Claude Code with a claude.ai login, not only the desktop app (unverified).
+- Verification: `test/skill/skill.test.ts` 23 pass (fixture home now has `synced` and `.trash` skills that never load); scratch probe showed old pattern matched 3 fixture files, new matched 1; tsgo clean; `.scripts\build.ps1` OK; dist `debug skill` with `claude_code` on and agents off: 23 `~/.claude` skills (was 37).
+
+### User
+Skills
+- With **Claude Code skills** on, oc now loads only your own skills from `~/.claude/skills`, not Claude's synced or trashed copies of its claude.ai skills.
+
+---
+
+## 2026-12-09 (~16:10) - v0.2.422 walgreensMeatballs - Per-harness toggles for other harnesses' skill folders - Claude Opus 5.5, default reasoning; Build
+
+### Agent
+- Meta: Claude Opus 5.5; default reasoning; Build; completed
+- Version: 0.2.422 walgreensMeatballs
+- Added `skills.claude_code` (default false) and `skills.agents` (default true) to `core/src/v1/config/skills.ts`; regenerated legacy SDK (`types.gen.ts` only real diff).
+- Changed `skill/index.ts` `discoverRoots`: global `~/.claude` / `~/.agents` roots gated by those keys; env flags still win; project walk-up roots unchanged.
+- Fixed walk-up reaching home (non-git folder under home) re-adding `~/.claude` / `~/.agents` as project roots: filtered with `path.relative(global.home, dirname) !== ""` (case-insensitive on Windows).
+- Added oc palette entries `oc.skills_claude_code` / `oc.skills_agents` (Tools, `ocCommands.tsx`, ranked in `command-palette.tsx`): `global.config.update` -> instance dispose -> discovery reruns, so no restart.
+- Default choice: Claude off because `~/.claude/skills` (scanned with `dot: true`) includes Claude desktop app `synced`/`.staging`/`.trash` skills needing Claude-only tools, and Claude chats already load that folder natively; `.agents` is the cross-harness folder, kept on like upstream.
+- Note: `Global.home` is fixed at layer build; `withHome` (OPENCODE_TEST_HOME) does not move it. New tests use `Global.layerWith({ home })`. Old `~/.claude`/`~/.agents` global tests pass only via the walk-up from home==project.
+- Updated docs: built-in `customize-opencode.md`, README behavior list, FORK.md row, wiki `Agents-and-Skills.md`.
+- Verification: `test/skill` + `test/config` 381 pass; tsgo typecheck opencode + tui clean; `.scripts\build.ps1` OK; dist `opencode debug skill` per combination (default 0 claude/24 agents, on/on 14/24, on/off 37/0, off/on 0/24, off/off 0/0, from a project `opencode.json`); pane probe (`openPane`, isolated home) toggled both entries in a running TUI and the `/probe` slash menu changed each time; `opencode.jsonc` saved `{claude_code: true, agents: false}`. Probe deleted.
+- Not run: regression test against old code in a temp copy; the installed oc (needs user install).
+
+### User
+Skills
+- oc palette (`ctrl+o`) has **Claude Code skills** and **Codex / Agents skills** switches that turn loading of `~/.claude/skills` and `~/.agents/skills` on or off, and the change applies right away.
+- Claude Code's global skills folder is now off by default; `~/.agents/skills` stays on, and a project's own `.claude/skills` and `.agents/skills` folders always load.
+
+---
+
 ## 2026-12-07 (~18:18) - v0.2.421 nachoGoober - agentPush -Quick for docs-only pushes - Claude Opus 5.5, default reasoning; Build
 
 ### Agent
