@@ -86,7 +86,7 @@ export function extractChain(text: string, available: readonly SlashCommand[]) {
 export type SlashStep = { command?: string; text: string }
 
 // A message with 2+ commands runs as ordered steps. Text before the first command is a plain step;
-// each command gets the text up to the next command, and in a stack (`/spit /think text`) the first
+// each command gets the text up to the next command, and in a stack (`/plan /review text`) the first
 // command takes the text while the rest stay blank. `textless` commands are skipped as takers.
 export function splitSlashSteps(text: string, available: readonly SlashCommand[], textless: string[] = []) {
   const names = slashNames(available)

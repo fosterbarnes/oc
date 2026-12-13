@@ -10,7 +10,6 @@ import { openLink } from "./util/browser"
 
 // OpenCode deals: posts on https://x.com/opencode (Go promos, stealth models, "N% off") plus the Zen
 // pricing page, which labels pay-as-you-go discounts the post feed may not repeat.
-// Plan: ~/.config/opencode/plans/2026-11-25-zenDealsTracker.md.
 const _X_USER = "opencode"
 // fxtwitter's public API serves the recent timeline without an X account but skips the pinned
 // post; X's own embed feed has the pinned post first, then stale popular posts (cut by _POST_DAYS).

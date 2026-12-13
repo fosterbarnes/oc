@@ -633,7 +633,7 @@ export function rewriteHome(text: string, from: string, to: string) {
   if (from.replaceAll("\\", "/").toLowerCase() === target.toLowerCase()) return text
   const parts = from.split(/[\\/]+/).filter(Boolean)
   const lead = /^[\\/]/.test(from) ? "[\\\\/]+" : ""
-  // `(?![\w.-])`: the home folder must end there, so `C:\Users\Foster` never matches `C:\Users\FosterX`.
+  // `(?![\w.-])`: the home folder must end there, so `C:\Users\Name` never matches `C:\Users\NameX`.
   const pattern = new RegExp(
     `${lead}${parts.map(escape).join("[\\\\/]+")}(?![\\w.-])((?:[\\\\/]+[^\\s"'\`<>|]*)?)`,
     "gi",

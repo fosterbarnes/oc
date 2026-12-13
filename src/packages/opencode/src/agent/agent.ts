@@ -290,8 +290,6 @@ const layer = Layer.effect(
             options: {},
             native: true,
             hidden: true,
-            model: Provider.parseModel("opencode/muse-spark-1.3-contributor-free"),
-            variant: "low",
             permission: Permission.merge(
               defaults,
               Permission.fromConfig({

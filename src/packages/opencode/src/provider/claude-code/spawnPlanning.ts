@@ -333,7 +333,6 @@ export async function planSpawn(input: {
       agentPrompt: turn.agentPrompt,
       // Tool turns only: title and other text-only calls stay small.
       instructions: toolEnvironment ? turn.instructions : undefined,
-      multiStepHint: config.multiStepContinuation !== false,
       toolEnvironment,
     })
 
@@ -377,7 +376,6 @@ export async function planSpawn(input: {
     buildToolEnvironmentNote(
       tools.combined.map((t) => t.name),
       tools.replaced,
-      skillOn,
       (commandPlan?.deny ?? []).map((rule) => `\`${rule.slice("Edit(/".length, -1)}\``),
     ),
   )

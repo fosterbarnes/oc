@@ -76,8 +76,6 @@ export function applyUpdateLine(row: UpdateRow, line: string, now: number): Upda
   return { ...row, detail: line }
 }
 
-export type UpdateProgress = ReturnType<typeof createUpdateProgress>
-
 export function createUpdateProgress(toast: ToastContext, title: string, labels: string[]) {
   let rows = labels.map(
     (label): UpdateRow => ({

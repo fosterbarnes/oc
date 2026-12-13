@@ -5,7 +5,7 @@ import { nextProjectTitle } from "@opencode-ai/core/util/ocSession"
 
 // Folders under the oc home dir for the New session picker. Name sort skips per-folder stats.
 // The configured path is resolved to its on-disk spelling: case-insensitive disks accept
-// `/Users/Foster` for `/Users/foster`, but session directories (and path.relative) use the real one.
+// `/Users/Name` for `/Users/name`, but session directories (and path.relative) use the real one.
 export function listHomeDirs(homeDir: string, sort: string) {
   const listing = (() => {
     try {

@@ -56,6 +56,8 @@ export type StreamInput = {
   generate?: boolean
   /** The session this one was forked from. */
   forkSourceID?: string
+  /** Claude Code: an earlier reply in this chat ran on Claude Code. */
+  claudeCodeHistory?: boolean
 }
 
 export type StreamRequest = StreamInput & {

@@ -47,11 +47,11 @@ describe("notifySession", () => {
     expect(calls.loop).toBe(0)
   })
 
-  test("passes the turn permission through to the prompt", async () => {
+  // A notice takes the rules in force when it lands (continuedTurnRules), not the ones its job started under.
+  test("carries no command rules of its own", async () => {
     const { ops, calls } = fakeOps()
-    const turnPermission = [{ permission: "bash", pattern: "*", action: "allow" as const }]
-    await Effect.runPromise(notifySession(ops, { ...notice(), turnPermission }))
-    expect(calls.prompts[0]?.turnPermission).toEqual(turnPermission)
+    await Effect.runPromise(notifySession(ops, notice()))
+    expect(calls.prompts[0]?.turnPermission).toBeUndefined()
   })
 
   test("runs one more loop pass when the notice was not consumed", async () => {

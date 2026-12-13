@@ -77,6 +77,8 @@ export async function syncClaudeSession(input: {
   turn: TurnContext
   prompt: Prompt
   hasPriorConversation: boolean
+  /** An earlier reply in this chat ran on Claude Code, so a missing conversation was lost rather than never started. */
+  hadClaudeTurns?: boolean
   /** Pool account label when this chat's conversation was retired for another account. */
   accountSwitch?: string
   /** Why the account the chat left was limited, when known. */
@@ -96,6 +98,10 @@ export async function syncClaudeSession(input: {
     if (input.accountSwitch) {
       return `> **Claude account switched:** this chat now runs on ${input.accountSwitch}${input.accountSwitchReason ? ` (previous login: ${input.accountSwitchReason})` : ""}. Started a new Claude conversation there; it was given the last exchange and can read earlier turns.
 `
+    }
+    // Earlier replies came from other models: there was never a Claude conversation to lose.
+    if (!loss && !input.hadClaudeTurns) {
+      return "> **Claude conversation started:** this chat's earlier replies came from another model. Claude was given the last exchange and can read earlier turns.\n"
     }
     return confirmFreshConversation(input.turn, loss ?? NO_RECORD_REASON, input.abortSignal)
   }

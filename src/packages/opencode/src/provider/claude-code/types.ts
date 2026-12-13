@@ -40,7 +40,6 @@ export interface ClaudeCodeConfig {
   proxyToolTimeoutMs?: Record<string, number>
   webSearch?: WebSearchRouting
   hotReloadMcp?: boolean
-  multiStepContinuation?: boolean
   autoContinueIncompleteTurns?: boolean | "smart"
   ignoreAnthropicApiKey?: boolean
   /** Kill an idle headless Claude worker after this many milliseconds. */
@@ -309,18 +308,6 @@ export interface ClaudeCodeProviderSettings {
    * survives MCP changes until the chat is reset).
    */
   hotReloadMcp?: boolean
-
-  /**
-   * Append a short system-prompt hint that nudges Claude to chain
-   * multiple tool calls within a single turn instead of pausing for user
-   * confirmation between subtasks. Each turn boundary in opencode
-   * requires the user to manually press "continue" to resume, so for
-   * multi-step tasks this option reduces friction. Defaults to `true`.
-   *
-   * Set to `false` if you prefer the un-nudged model behavior (Claude
-   * decides when to end the turn entirely on its own).
-   */
-  multiStepContinuation?: boolean
 
   /**
    * Smartly continue incomplete Claude CLI results inside the same opencode

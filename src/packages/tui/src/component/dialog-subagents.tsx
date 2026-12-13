@@ -41,7 +41,7 @@ function shortModelName(modelID: string): string {
 }
 
 // List of delegated agents grouped by model. Fetched fresh on open because
-// sync.data.agent is only loaded at bootstrap and misses agents added by /addSub later.
+// sync.data.agent is only loaded at bootstrap and misses agents added to config later.
 // highlight moves the cursor to that agent once the list loads (set after an add).
 export function DialogSubagents(props: { highlight?: string }) {
   const dialog = useDialog()

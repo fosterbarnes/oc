@@ -239,7 +239,7 @@ export const layer = Layer.effect(
     const toEntry = (row: typeof SessionQueueTable.$inferSelect): Entry => ({
       id: row.id,
       state: row.state === "dispatching" ? "dispatching" : "pending",
-      // As typed, in the same order as the TUI's `typedText`: `/spit /think request`.
+      // As typed, in the same order as the TUI's `typedText`: `/plan /review request`.
       text: row.payload.chain
         ? ReviveResume.chainText(row.payload.chain, requestText(row.payload), " ")
         : [...(row.payload.commands ?? []).map((name) => `/${name}`), requestText(row.payload)]

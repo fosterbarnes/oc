@@ -108,7 +108,7 @@ import { validateHotkey } from "./hotkeyValidate"
 import { handleCrowTargetedCommandExecute, validatedCrowSessionHandle } from "./crow"
 import { createOcCommands } from "./ocCommands"
 import { persistTuiSetting } from "./ocSettings"
-import { reviveCommands, SKIPPED_VERSION, updateNotice, useMirrorRevive } from "./reviveCommands"
+import { reviveCommands, updateNotice, useMirrorRevive } from "./reviveCommands"
 import fs from "node:fs"
 import path from "node:path"
 
@@ -1516,7 +1516,7 @@ function App(props: { onSnapshot?: () => Promise<string[]>; pluginHost: TuiPlugi
   createEffect(
     on(ready, (value) => {
       if (!value || sync.data.config.autoupdate === false) return
-      void updateNotice(toast, kv.get(SKIPPED_VERSION))
+      void updateNotice(toast)
     }),
   )
   createEffect(

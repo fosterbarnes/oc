@@ -11,6 +11,7 @@ import {
   CLAUDE_CODE_COMMAND_PERMISSION_OPTION,
   CLAUDE_CODE_EXPLICIT_MODEL_OPTION,
   CLAUDE_CODE_HARNESS_DENIED_OPTION,
+  CLAUDE_CODE_HISTORY_OPTION,
   CLAUDE_CODE_INSTRUCTIONS_OPTION,
   CLAUDE_CODE_PROVIDER_ID,
   CLAUDE_CODE_SESSION_OPTION,
@@ -46,6 +47,10 @@ export function harnessToolsDenied(providerOptions: ProviderOptions, providerKey
 
 export function hasExplicitModel(providerOptions: ProviderOptions, providerKey: string) {
   return hostOption(providerOptions, providerKey, CLAUDE_CODE_EXPLICIT_MODEL_OPTION) === "true"
+}
+
+export function hasClaudeHistory(providerOptions: ProviderOptions, providerKey: string) {
+  return hostOption(providerOptions, providerKey, CLAUDE_CODE_HISTORY_OPTION) === "true"
 }
 
 // oc nests call options under the provider key; account providers use their own key.

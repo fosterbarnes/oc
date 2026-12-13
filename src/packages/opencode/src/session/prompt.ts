@@ -197,8 +197,10 @@ function commandRules(command: Command.Info) {
   }
 }
 
-function commandHeader(name: string, body: string) {
-  return `[/${name} is active: its instructions replace any earlier slash command's persona, mode, and rules from this conversation. It stays active for later messages until the user sends another command or approves a mode_switch.]\n\n${body}`
+function commandHeader(command: Command.Info, body: string) {
+  if (command.oneShot)
+    return `[/${command.name} applies to this turn only: its instructions replace any earlier slash command's persona, mode, and rules from this conversation, and no command is active after it.]\n\n${body}`
+  return `[/${command.name} is active: its instructions replace any earlier slash command's persona, mode, and rules from this conversation. It stays active for later messages until the user sends another command or approves a mode_switch.]\n\n${body}`
 }
 
 type PromptFilePart = Extract<PromptInput["parts"][number], { type: "file" }>
@@ -1749,6 +1751,8 @@ const layer = Layer.effect(
               bypassAgentCheck,
               messages: msgs,
               promptOps,
+              // The command rules this step runs under, also when a synthetic notice started it.
+              commandPermission: lastUser.permission,
             }).pipe(
               Effect.provideService(Plugin.Service, plugin),
               Effect.provideService(Permission.Service, permission),
@@ -1810,6 +1814,14 @@ const layer = Layer.effect(
               model,
               toolChoice: format.type === "json_schema" ? "required" : undefined,
               forkSourceID,
+              claudeCodeHistory:
+                claudeCode &&
+                msgs.some(
+                  (msg) =>
+                    msg.info.role === "assistant" &&
+                    msg.info.id !== handle.message.id &&
+                    isClaudeCodeProvider(msg.info.providerID),
+                ),
             })
 
             if (structured !== undefined) {
@@ -1968,7 +1980,7 @@ const layer = Layer.effect(
         }
         return template.trim()
       })
-      const template = commandHeader(cmd.name, body)
+      const template = commandHeader(cmd, body)
       return yield* resolvePromptParts(template)
     })
 
@@ -2078,7 +2090,8 @@ const layer = Layer.effect(
                   ...part.metadata,
                   ocCommands: [cmd.name],
                   ocCommandArguments: input.arguments,
-                  [ActiveCommand.KEY]: cmd.name,
+                  // `null` clears the active command, so later typed messages run under no command's rules.
+                  [ActiveCommand.KEY]: cmd.oneShot ? null : cmd.name,
                 },
               }
             : part,

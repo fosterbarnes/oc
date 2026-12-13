@@ -20,6 +20,7 @@ import {
   CLAUDE_CODE_COMMAND_PERMISSION_OPTION,
   CLAUDE_CODE_EXPLICIT_MODEL_OPTION,
   CLAUDE_CODE_HARNESS_DENIED_OPTION,
+  CLAUDE_CODE_HISTORY_OPTION,
   CLAUDE_CODE_INSTRUCTIONS_OPTION,
   CLAUDE_CODE_SESSION_OPTION,
   CLAUDE_HARNESS_ONLY_TOOLS,
@@ -52,6 +53,7 @@ type PrepareInput = {
   readonly isWorkflow: boolean
   readonly generate?: boolean
   readonly forkSourceID?: string
+  readonly claudeCodeHistory?: boolean
 }
 
 export type Prepared = {
@@ -121,6 +123,7 @@ export const prepare = Effect.fn("LLMRequestPrep.prepare")(function* (input: Pre
     const harnessDenied = harnessToolsDenied(input)
     if (harnessDenied.length > 0) options[CLAUDE_CODE_HARNESS_DENIED_OPTION] = harnessDenied.join(",")
     if (input.user.model.explicit) options[CLAUDE_CODE_EXPLICIT_MODEL_OPTION] = "true"
+    if (input.claudeCodeHistory) options[CLAUDE_CODE_HISTORY_OPTION] = "true"
   }
   // Claude Agent: Claude Code's prompt replaces oc's, so the agent's own prompt and the instructions travel apart
   // (upstream `instructions.ts`). prompt.ts already left out oc's environment and base prompt.
@@ -343,7 +346,7 @@ const UNLISTED_PERMISSION = "\u0000unlisted"
  * `toolHost` picks "oc" (always the proxy), "harness" (always Claude's own), or "auto": Claude's
  * own unless the command's rules limit the tool (a pattern or `ask`), which only oc can enforce.
  * Edit denials Claude Code can enforce itself (`claudeEditDenies`) do not count as a limit: they
- * go to Claude as `Edit(...)` deny rules in `deny`, so a command like `imp` keeps Edit and Write.
+ * go to Claude as `Edit(...)` deny rules in `deny`, so a command that only denies some paths keeps Edit and Write.
  * A denied tool stays off whatever the choice. Only the command's own rules count, so a command
  * turn starts from the same Claude tools as an ordinary turn.
  */

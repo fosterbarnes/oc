@@ -102,7 +102,7 @@ export function DialogMessage(props: {
             const msg = message()
             if (!msg) return
 
-            // Command messages copy as typed (`/spit fix it`), not their expanded templates.
+            // Command messages copy as typed (`/plan fix it`), not their expanded templates.
             await clipboard.write?.(promptInfo(msg.id).input)
             dialog.clear()
           },

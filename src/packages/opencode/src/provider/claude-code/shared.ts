@@ -68,6 +68,8 @@ export const CLAUDE_CODE_EXPLICIT_MODEL_OPTION = "opencodeExplicitModel"
 export const CLAUDE_CODE_AGENT_PROMPT_OPTION = "opencodeAgentPrompt"
 // oc instruction files the CLI does not load itself, the message's system text, and plugin additions.
 export const CLAUDE_CODE_INSTRUCTIONS_OPTION = "opencodeInstructions"
+// "true" when an earlier reply in this chat ran on Claude Code: only then can a missing conversation have been lost.
+export const CLAUDE_CODE_HISTORY_OPTION = "opencodeClaudeHistory"
 
 // `denied` holds oc's permission or question rejection: the provider ends the turn and passes it on as
 // the tool error, so the processor marks the turn blocked.

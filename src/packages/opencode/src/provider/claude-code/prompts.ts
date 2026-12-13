@@ -11,16 +11,6 @@ import { log } from "./logger.js"
 import { pluginTmpDir } from "./tmp.js"
 import { CLAUDE_NATIVE_TOOLS } from "./shared.js"
 
-const MULTI_STEP_TASK_HINT = `## Continuing through multi-step tasks
-
-opencode requires the user to press "continue" after each turn ends. When a
-task has multiple steps, do them all in one turn - chain tool calls rather
-than pausing for user confirmation between subtasks. End the turn only
-when the task is done, you need clarification on intent, or you hit a real
-blocker. When a question tool is available, ask clarification through it
-instead: it waits for the answer without ending the turn. The user can interrupt or abort at any time; turn endings should
-mark meaningful checkpoints, not every completed substep.`
-
 /**
  * Section of the tool environment note, emitted when the `task` proxy is
  * live. Live sessions (2026-07-04) showed models resolving opencode's
@@ -64,12 +54,11 @@ Every question that needs an answer from the operator goes through exactly one t
 // Live test 2026-11-16 (haiku): without this note the model told the user to change commands instead.
 export const MODE_SWITCH_PROXY_HINT = `### Switching the active command
 
-Each user message names the active slash command. Call \`mcp__opencode_proxy__mode_switch\` (load it with ToolSearch if it is deferred) when the latest request needs permissions the active command lacks, or clearly belongs to another command's job even if the active one could do it (for example mockup or plan revisions while in imp). Ask instead of telling the user to send another command or working around the active command's rules. The user approves or declines it in a form. Stay only for quick questions and small fixes within the active command's own job, and never switch only because the topic changed.`
+Each user message names the active slash command. Call \`mcp__opencode_proxy__mode_switch\` (load it with ToolSearch if it is deferred) when the latest request needs permissions the active command lacks, or clearly belongs to another command's job even if the active one could do it (for example a plan revision while an implementation command is active). Ask instead of telling the user to send another command or working around the active command's rules. The user approves or declines it in a form. Stay only for quick questions and small fixes within the active command's own job, and never switch only because the topic changed.`
 
 /**
  * The oc-only environment note for one tool-enabled spawn. The no-shell-subagent
- * rule always applies: Bash may run even when no proxy survives. The skills
- * rule rides along only while Claude's `Skill` is on (`skills`). Proxy tools
+ * rule always applies: Bash may run even when no proxy survives. Proxy tools
  * are deferred MCP tools, so their schemas cost nothing until Claude loads one;
  * the note only says where they live. The task and question sections ride along
  * only when that proxy is live, so a gated or permission-denied tool is never
@@ -80,7 +69,6 @@ Each user message names the active slash command. Call \`mcp__opencode_proxy__mo
 export function buildToolEnvironmentNote(
   proxyTools: string[],
   replaced: string[] = [],
-  skills = true,
   editDenied: string[] = [],
 ): string {
   return [
@@ -88,11 +76,6 @@ export function buildToolEnvironmentNote(
     "",
     "You are running inside OpenCode, which shows this conversation to the user.",
     "",
-    ...(skills
-      ? [
-          "- Skills: prefer OpenCode skills (`oc:<name>`) over the user's own Claude Code skills from `~/.claude/skills`; those are for the Claude Code desktop app and may do oc-like things in a way that bypasses OpenCode. Skills built into Claude Code are fine.",
-        ]
-      : []),
     "- Never start an OpenCode subagent through a shell (`opencode run`, `opencode.exe`): it bypasses the TUI and the native subagent lifecycle.",
     "- Background Bash jobs and `Monitor` watches live only as long as this Claude process: an OpenCode restart, a usage-limit account failover or `/reload` ends them.",
     // Claude's own denial has no pointer to mode_switch, unlike oc's (PermissionV1.DeniedError.hint).
@@ -139,7 +122,6 @@ export function buildAppendedSystemPrompt(options: {
   agentPrompt?: string
   /** oc instructions and plugin text the CLI does not load itself. */
   instructions?: string
-  multiStepHint?: boolean
   /** `buildToolEnvironmentNote` output for this spawn. */
   toolEnvironment?: string
 }): string | undefined {
@@ -149,7 +131,6 @@ export function buildAppendedSystemPrompt(options: {
       ? `## oc instructions\n\nThese come from the user's oc setup and apply here. Where they name a tool you do not have, use your closest equivalent.\n\n${options.instructions}`
       : undefined,
     options.toolEnvironment,
-    options.multiStepHint ? MULTI_STEP_TASK_HINT : undefined,
   ]
     .filter(Boolean)
     .join("\n\n")

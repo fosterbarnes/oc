@@ -2,7 +2,7 @@ import fs from "fs/promises"
 import path from "path"
 import { Global } from "../global"
 
-// Steps typed after a revive in one draft (`/pass /revive /agent-push`). The TUI writes them before it
+// Steps typed after a revive in one draft (`/fix /revive /review`). The TUI writes them before it
 // revives; the revive pipeline settles the file `ready` or `failed`; the TUI that next opens the session
 // claims it and sends the steps (ready) or puts them back in the prompt (failed or expired).
 export type Mode = "install" | "no-install" | "single"

@@ -30,7 +30,7 @@ import { log } from "./logger.js"
 import { detectCliVersion } from "./cliVersion.js"
 import { setProxyDeadlineGuard } from "./proxyDeadline.js"
 import { findPendingProxyCall, getPendingProxyCalls } from "./proxyBroker.js"
-import { commandToolPlan, harnessToolsDenied, hasNewUserContent } from "./callOptions.js"
+import { commandToolPlan, harnessToolsDenied, hasClaudeHistory, hasNewUserContent } from "./callOptions.js"
 import {
   createLiveToolInfoLoader,
   resolvedProxyTools,
@@ -168,6 +168,7 @@ export class ClaudeCodeLanguageModel implements LanguageModelV3 {
           turn,
           prompt: options.prompt,
           hasPriorConversation,
+          hadClaudeTurns: hasClaudeHistory(options.providerOptions, this.config.provider),
           accountSwitch: accountSwitched ? poolAccountLabel(account) : undefined,
           accountSwitchReason: accountSwitched && previousAccount ? accountLimitReason(previousAccount) : undefined,
           abortSignal: options.abortSignal,

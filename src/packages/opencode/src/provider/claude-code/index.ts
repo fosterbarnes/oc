@@ -157,7 +157,6 @@ export function createClaudeCode(settings: ClaudeCodeProviderSettings = {}): Cla
       proxyToolTimeoutMs: settings.proxyToolTimeoutMs,
       webSearch: settings.webSearch,
       hotReloadMcp: settings.hotReloadMcp ?? true,
-      multiStepContinuation: settings.multiStepContinuation ?? true,
       autoContinueIncompleteTurns: settings.autoContinueIncompleteTurns ?? "smart",
       ignoreAnthropicApiKey: settings.ignoreAnthropicApiKey,
       idleProcessTimeoutMs: settings.idleProcessTimeoutMs,

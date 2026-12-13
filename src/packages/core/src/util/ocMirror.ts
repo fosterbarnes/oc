@@ -17,7 +17,7 @@ export const REVIVE = ["ask", "always", "never"] as const
 export type Dirty = (typeof DIRTY)[number]
 export type ReviveMode = (typeof REVIVE)[number]
 // `ssh` per tailnet host: `auto` (Tailscale SSH when the peer runs it, else `ssh <host>`),
-// `tailscale`, or an ssh destination (`goon`, `user@host`).
+// `tailscale`, or an ssh destination (`devbox`, `user@host`).
 // `accept`: this machine takes mirrors (and their revives) from the user's own devices. Off until
 // turned on here; `mirror` never syncs (core util/ocItems.ts), so each machine opts in itself.
 export type Settings = {

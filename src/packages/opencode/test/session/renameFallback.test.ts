@@ -12,9 +12,10 @@ import { Session } from "@/session/session"
 import { MessageID, PartID } from "@/session/schema"
 import { testEffect } from "../lib/effect"
 
-const primary = "opencode/muse-spark-1.3-contributor-free"
-const free = "opencode/mimo-v2.6-flash-free"
-const luna = "openai/gpt-6-luna"
+// A configured rename model, the provider's small model, and the conversation's own model (the only fallback).
+const primary = "test/title-model"
+const small = "test/small"
+const conversation = "test/conversation"
 type Outcome = "success" | "failure" | "partial" | "empty" | "lookup" | "init" | "interrupt" | "defect"
 
 function model(ref: ReturnType<typeof Provider.parseModel>): Provider.Model {
@@ -139,11 +140,7 @@ function check(input: {
       for (const request of requests) {
         const key = `${request.model.providerID}/${request.model.id}`
         const variant =
-          key === (input.unpinned ? (input.small ?? "test/conversation") : (input.pinned ?? primary))
-            ? agent.variant
-            : key === luna
-              ? "medium"
-              : undefined
+          key === (input.unpinned ? (input.small ?? conversation) : (input.pinned ?? primary)) ? agent.variant : undefined
         expect(request.agent.variant).toBe(variant)
         expect(request.user.model.variant).toBe(variant)
         expect(request.agent.model).toEqual({ providerID: request.model.providerID, modelID: request.model.id })
@@ -161,24 +158,15 @@ function check(input: {
 const cases = [
   { name: "primary success stops the chain", outcomes: ["success"], expected: [primary] },
   {
-    name: "Muse failure reaches MiMo without inheriting effort",
+    name: "primary failure falls back to the conversation model without inheriting effort",
     outcomes: ["failure", "success"],
-    expected: [primary, free],
+    expected: [primary, conversation],
   },
-  {
-    name: "two failures reach Luna medium",
-    outcomes: ["failure", "failure", "success"],
-    expected: [primary, free, luna],
-  },
-  { name: "lookup failure reaches MiMo", outcomes: ["lookup", "success"], expected: [primary, free] },
-  { name: "known SDK initialization failure reaches MiMo", outcomes: ["init", "success"], expected: [primary, free] },
-  { name: "failed partial text is discarded", outcomes: ["partial", "success"], expected: [primary, free] },
-  { name: "empty cleaned title reaches MiMo", outcomes: ["empty", "success"], expected: [primary, free] },
-  {
-    name: "all failures preserve the title",
-    outcomes: ["failure", "partial", "empty"],
-    expected: [primary, free, luna],
-  },
+  { name: "lookup failure reaches the conversation model", outcomes: ["lookup", "success"], expected: [primary, conversation] },
+  { name: "known SDK initialization failure reaches the conversation model", outcomes: ["init", "success"], expected: [primary, conversation] },
+  { name: "failed partial text is discarded", outcomes: ["partial", "success"], expected: [primary, conversation] },
+  { name: "empty cleaned title reaches the conversation model", outcomes: ["empty", "success"], expected: [primary, conversation] },
+  { name: "all failures preserve the title", outcomes: ["failure", "empty"], expected: [primary, conversation] },
   { name: "interruption stops the chain", outcomes: ["interrupt"], expected: [primary] },
   { name: "defects do not trigger fallback", outcomes: ["defect"], expected: [primary] },
   {
@@ -189,23 +177,17 @@ const cases = [
     variant: "high",
   },
   {
-    name: "duplicate fallback models are skipped",
-    outcomes: ["failure", "success"],
-    expected: [free, luna],
-    pinned: free,
-  },
-  {
-    name: "unpinned primary uses conversation model",
-    outcomes: ["failure", "success"],
-    expected: ["test/conversation", free],
+    name: "unpinned rename uses the conversation model once",
+    outcomes: ["failure"],
+    expected: [conversation],
     unpinned: true,
   },
   {
-    name: "unpinned small model is not retried as fallback",
+    name: "unpinned rename tries the small model, then the conversation model",
     outcomes: ["failure", "success"],
-    expected: [free, luna],
+    expected: [small, conversation],
     unpinned: true,
-    small: free,
+    small,
   },
 ] satisfies Array<Parameters<typeof check>[0] & { name: string }>
 

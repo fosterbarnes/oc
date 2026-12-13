@@ -627,23 +627,6 @@ export function deleteActiveProcessesForSession(sessionID: string): string[] {
   return released
 }
 
-/** Called by the server only after the oc turn ends, before moving its cwd. */
-export async function prepareSessionDirectoryMove(sessionID: string, directory: string): Promise<void> {
-  const keys = [...activeProcesses].filter(
-    ([key, process]) => process.opencodeSessionID === sessionID || describeSessionKey(key).session === sessionID,
-  )
-  if (keys.some(([, process]) => isTurnInFlight(process)))
-    throw new Error("Claude Code is still running in this session")
-  for (const [key] of keys) {
-    if (!(await deleteActiveProcessAndWait(key)))
-      throw new Error("Claude Code did not release the old working directory")
-  }
-  for (const [key, record] of loadedSessions()) {
-    if (describeSessionKey(key).session === sessionID) record.movedTo = directory
-  }
-  persistSessions()
-}
-
 /**
  * Give a forked oc session copies of its origin's Claude conversations. Each copy
  * resumes the origin's transcript once with `--fork-session`, so the two chats branch

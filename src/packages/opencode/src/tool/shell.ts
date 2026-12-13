@@ -267,7 +267,6 @@ function jobHooks(ctx: Tool.Context): Pick<ShellJobs.StartInput, "watch" | "onEx
           notifySession(ops, {
             sessionID: ctx.sessionID,
             agent: ctx.agent,
-            turnPermission: ctx.extra?.turnPermission,
             text: renderNotice(info, output),
           }),
         ),

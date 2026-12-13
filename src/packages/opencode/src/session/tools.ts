@@ -87,6 +87,8 @@ export const resolve = Effect.fn("SessionTools.resolve")(function* (input: {
   bypassAgentCheck: boolean
   messages: SessionV1.WithParts[]
   promptOps: TaskPromptOps
+  /** The command rules of this step's user message, after `continuedTurnRules` (prompt.ts). */
+  commandPermission?: PermissionV1.Ruleset
 }) {
   const tools: Record<string, AITool> = {}
   const run = yield* EffectBridge.make()
@@ -96,8 +98,7 @@ export const resolve = Effect.fn("SessionTools.resolve")(function* (input: {
   const mcp = yield* MCP.Service
   const truncate = yield* Truncate.Service
   const flags = yield* RuntimeFlags.Service
-  const user = input.messages.findLast((message) => message.info.role === "user")?.info
-  const turnPermission = user?.role === "user" ? user.permission : undefined
+  const turnPermission = input.commandPermission
   const active = MessageV2.chronological(input.messages).findLast(
     (message) =>
       message.info.role === "user" &&
@@ -107,7 +108,7 @@ export const resolve = Effect.fn("SessionTools.resolve")(function* (input: {
   )
   const ruleset = Permission.merge(input.agent.permission, input.session.permission ?? [])
   // A denial is where a model decides what to do next, so name mode_switch there instead of on every message.
-  // Live test 2026-11-16 (haiku): a denied edit in /imp made it tell the user to change permissions.
+  // Live test 2026-11-16 (haiku): a denied edit in an implementation command made it tell the user to change permissions.
   const switchHint =
     !input.session.parentID &&
     !!active &&

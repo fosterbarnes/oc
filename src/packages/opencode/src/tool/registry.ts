@@ -87,6 +87,7 @@ import { MCP } from "@/mcp"
 import { PermissionV1 } from "@opencode-ai/core/v1/permission"
 import { McpCatalog } from "@/mcp/catalog"
 import { SubagentRef } from "@/agent/subagentRef"
+import { isClaudeCodeProvider } from "@/provider/claude-code/shared"
 
 export function webSearchEnabled(
   providerID: ProviderV2.ID,
@@ -443,6 +444,8 @@ const layer = Layer.effect(
         if (JEV_TOOL_IDS.has(tool.id)) return apiKey() !== undefined
         // Same for cua: hidden until cua-driver is installed (resolved once per process).
         if (CUA_TOOL_IDS.has(tool.id)) return CuaDriver.driverPath() !== undefined
+        // Catch-up for a Claude Code conversation that lacks turns oc shows; other models get the whole session.
+        if (tool.id === SessionTailTool.id) return isClaudeCodeProvider(input.providerID)
 
         const usePatch = Patch.usesApplyPatch(input.modelID)
         if (tool.id === ApplyPatchTool.id) return usePatch

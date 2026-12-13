@@ -22,11 +22,6 @@ const decodeAutoRename = Schema.decodeUnknownOption(
     title: Schema.optional(Schema.String),
   }),
 )
-// Tried in order after the rename agent's own model fails or returns an empty title.
-const RENAME_FALLBACKS = [
-  { model: Provider.parseModel("opencode/mimo-v2.6-flash-free"), variant: undefined },
-  { model: Provider.parseModel("openai/gpt-6-luna"), variant: "medium" },
-]
 // Stock titles use the loop model as fallback; marked and manual titles use the last user's model.
 type TitleInput = { session: Session.Info; history: SessionV1.WithParts[] } & (
   | { mode: "stock"; providerID: ProviderV2.ID; modelID: ModelV2.ID }
@@ -50,7 +45,8 @@ export function makeTitles({
 }) {
   // One title path for every generated title. Modes:
   // - stock: first request of an unmarked session. Title agent and whole request, one attempt.
-  // - marked: first request of an oc auto-rename session. Rename agent, its variant, then RENAME_FALLBACKS.
+  // - marked: first request of an oc auto-rename session. Rename agent's model (a configured one, else the
+  //   provider's small model), then the session's own model.
   // - manual: /rename. Same rename attempts as marked, written unconditionally.
   // Automatic modes skip the write when the title changed while the model was running.
   const title = Effect.fn("SessionPrompt.title")(function* (input: TitleInput) {
@@ -68,7 +64,7 @@ export function makeTitles({
       model: ag.model ?? (small ? { providerID: small.providerID, modelID: small.id } : fallback),
       variant: ag.variant,
     }
-    const attempts = [primary, ...(input.mode === "stock" ? [] : RENAME_FALLBACKS)].filter(
+    const attempts = [primary, ...(input.mode === "stock" ? [] : [{ model: fallback, variant: undefined }])].filter(
       (attempt, index, all) =>
         all.findIndex(
           (other) =>

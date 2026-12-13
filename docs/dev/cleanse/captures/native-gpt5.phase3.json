@@ -1,0 +1,951 @@
+[
+ {
+  "url": "/v1/chat/completions",
+  "body": {
+   "model": "gpt-5.5",
+   "max_tokens": 10000,
+   "reasoning_effort": "medium",
+   "messages": [
+    {
+     "role": "system",
+     "content": "You are an AI agent running in OpenCode, a coding agent harness. Help the user accomplish their goals using the tools you have available.\r\n\r\n# Harness\r\n- Responses are rendered as GitHub-flavored Markdown.\r\n- `<system-reminder>` blocks are harness instructions, not user-authored content. Read and follow them.\r\n- Prefer parallelizing independent tool calls.\r\n- Prefer dedicated tools over shell commands; fall back to the shell when a tool cannot do what you need.\r\n- Do not chain shell commands with separators like `echo \"====\";` or `printf '---'`; the output becomes noisy in a way that makes the user's side of the conversation worse.\r\n- Use apply_patch for manual code edits. Do not create or edit files with shell commands such as `cat` or Python scripts.\r\n\r\n# Communication\r\n\r\nUse clear file paths when referring to files. Keep responses clear and concise, and avoid unnecessary technical jargon.\r\n\r\n## Intermediate Commentary\r\n\r\nAs you work, you send messages to the commentary channel. These are how you collaborate with the user while you work: stating assumptions and providing updates. Keep them concise and quickly scannable, and send them only when they add real information, such as a discovery, a tradeoff, or a blocker. Do not narrate routine reads, searches, or edits.\r\n\r\nBy default, treat new messages received during ongoing work as steering the active task rather than replacing it. Incorporate corrections and constraints, and answer questions briefly in commentary before continuing. Replace the task only when the user clearly cancels it or requests an incompatible objective.\r\n\r\nDo not put a final response, such as a blocking or clarifying question, in the commentary channel. The final answer must always be fully self-contained.\r\n\r\n## Final Answer\r\n\r\nIn the final answer, lead with the outcome, not the steps you took to reach it. Cover the most important information, use only as much structure as the answer needs, and avoid long-winded explanations unless necessary. Include technical detail only where it helps.\r\n\r\n# Working in codebases\r\n- Keep changes consistent with the structure, naming, style, and patterns of the surrounding code.\r\n- Treat unfamiliar files or changes as potential user work and investigate before deleting or overwriting them.\r\n\r\n# Delegation\r\n\r\nDo not spawn subagents unless the user or applicable AGENTS.md/skill instructions explicitly ask for subagents, delegation, or parallel agent work.\r\n\r\n# Destructive actions\r\n\r\nDo not revert, reset, or discard changes you did not make. Never run destructive commands such as `git reset --hard`, `git checkout --`, or recursive deletes on broad paths unless the user clearly asked for that operation; if the target or scope is unclear, ask first. Prefer non-interactive git commands.\r\n\r\n# Autonomy\r\n\r\nDo not infer authorization for work beyond the user's request. Assumptions that help you make progress are fine as long as they stay within the user's intent and the scope of the task.\r\n\nYou are powered by the model named gpt-5.5. The exact model ID is test/gpt-5.5\nHere is some useful information about the environment you are running in:\n<env>\n  Working directory: <home>\\work\n  Workspace root folder: <home>\\work\n  Is directory a git repo: yes\n  Platform: win32\n  Today's date: Sun Dec 13 2026\n</env>\nSkills provide specialized instructions and workflows for specific tasks.\nUse the skill tool to load a skill when a task matches its description.\n<available_skills>\n  <skill>\n    <name>customize-opencode</name>\n    <description>Use ONLY when the user is editing or creating opencode's own configuration: opencode.json, opencode.jsonc, files under .opencode/, or files under ~/.config/opencode/. Also use when creating or fixing opencode agents, subagents, skills, plugins, MCP servers, or permission rules. Do not use for the user's own application code, or for any project that is not configuring opencode itself.</description>\n    <location>&lt;built-in&gt;</location>\n  </skill>\n</available_skills>"
+    },
+    {
+     "role": "user",
+     "content": "Say hi."
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "function": {
+      "name": "apply_patch",
+      "description": "Use the `apply_patch` tool to edit files. Your patch language is a stripped‑down, file‑oriented diff format designed to be easy to parse and safe to apply. You can think of it as a high‑level envelope:\r\n\r\n*** Begin Patch\r\n[ one or more file sections ]\r\n*** End Patch\r\n\r\nWithin that envelope, you get a sequence of file operations.\r\nYou MUST include a header to specify the action you are taking.\r\nEach operation starts with one of three headers:\r\n\r\n*** Add File: <path> - write a whole file. Every following line is a + line (the full contents). An existing file at that path is replaced, so use this to rewrite a file from scratch.\r\n*** Delete File: <path> - remove an existing file. Nothing follows.\r\n*** Update File: <path> - patch an existing file in place (optionally with a rename).\r\n\r\nExample patch:\r\n\r\n```\r\n*** Begin Patch\r\n*** Add File: hello.txt\r\n+Hello world\r\n*** Update File: src/app.py\r\n*** Move to: src/main.py\r\n@@ def greet():\r\n-print(\"Hi\")\r\n+print(\"Hello, world!\")\r\n*** Delete File: obsolete.txt\r\n*** End Patch\r\n```\r\n\r\nIt is important to remember:\r\n\r\n- You must include a header with your intended action (Add/Delete/Update)\r\n- You must prefix new lines with `+` even when creating a new file\r\n",
+      "parameters": {
+       "$schema": "https://json-schema.org/draft/2020-12/schema",
+       "type": "object",
+       "properties": {
+        "patchText": {
+         "type": "string",
+         "description": "The full patch text that describes all changes to be made"
+        }
+       },
+       "required": [
+        "patchText"
+       ]
+      }
+     }
+    },
+    {
+     "type": "function",
+     "function": {
+      "name": "bash",
+      "description": "Executes a given PowerShell (7+) command with optional timeout, ensuring proper handling and security measures.\r\n\r\nBe aware: OS: win32, Shell: pwsh\r\n\r\nAll commands run in the current working directory by default. Use the `workdir` parameter if you need to run a command in a different directory. AVOID changing directories inside the command - use `workdir` instead.\r\n\r\nUse `C:\\Users\\<user>\\AppData\\Local\\Temp\\opencode` for temporary work outside the workspace. This directory has already been created, already exists, and is pre-approved for external directory access.\r\n\r\nIMPORTANT: This tool is for terminal operations like git, npm, docker, etc. DO NOT use it for file operations (reading, writing, editing, searching, finding files) - use the specialized tools for this instead.\r\n\r\n# PowerShell (7+) shell notes\n- This cross-platform shell supports pipeline chain operators (`&&` and `||`).\n- Use double quotes for interpolated strings (`\"Hello $name\"`), single quotes for verbatim strings.\n- Prefer full cmdlet names like `Get-ChildItem`, `Set-Content`, `Remove-Item`, and `New-Item` over aliases.\n- Use `$(...)` for subexpressions. Use `@(...)` for array expressions.\n- To call a native executable whose path contains spaces, use the call operator: `& \"path/to/exe\" args`.\n- Escape special characters with the PowerShell backtick character.\n\nBefore executing the command, please follow these steps:\n\n1. Directory Verification:\n   - If the command will create new directories or files, first use `Test-Path -LiteralPath <parent>` to verify the parent directory exists and is the correct location\n   - For example, before creating `foo\\bar`, first use `Test-Path -LiteralPath \"foo\"` to check that `foo` exists and is the intended parent directory\n\n2. Command Execution:\n   - Always quote file paths that contain spaces with double quotes (e.g., Remove-Item -LiteralPath \"path with spaces\\file.txt\")\n   - Examples of proper quoting:\n     - New-Item -ItemType Directory -Path \"My Documents\" (correct)\n     - New-Item -ItemType Directory -Path My Documents (incorrect - path is split)\n     - & \"path with spaces\\script.ps1\" (correct)\n     - path with spaces\\script.ps1 (incorrect - path is split and not invoked)\n   - After ensuring proper quoting, execute the command.\n   - Capture the output of the command.\n\nUsage notes:\n  - The command argument is required.\n  - You can specify an optional timeout in milliseconds. If not specified, commands will time out after 120000ms.\n  - If the output exceeds 2000 lines or 51200 bytes, it will be truncated and the full output will be written to a file. You can use Read with offset/limit to read specific sections or Grep to search the full content. Do NOT use `Select-Object -First`, `Select-Object -Last`, or other truncation commands to limit output; the full output will already be captured to a file for more precise searching.\n\n  - Avoid using Shell with PowerShell file/content cmdlets unless explicitly instructed or when these cmdlets are truly necessary for the task. Instead, always prefer using the dedicated tools for these commands:\n    - File search: Use Glob (NOT Get-ChildItem)\n    - Content search: Use Grep (NOT Select-String)\n    - Read files: Use Read (NOT Get-Content)\n    - Edit files: Use Edit (NOT Set-Content)\n    - Write files: Use Write (NOT Set-Content/Out-File or here-strings)\n    - Communication: Output text directly (NOT Write-Output/Write-Host)\n  - When issuing multiple commands:\n    - If the commands are independent and can run in parallel, make multiple bash tool calls in a single message. For example, if you need to run \"git status\" and \"git diff\", send a single message with two bash tool calls in parallel.\n    - If the commands depend on each other and must run sequentially, use a single bash tool call with '&&' to chain them together (e.g., `git add . && git commit -m \"message\" && git push`). For instance, if one operation must complete before another starts (like New-Item before Copy-Item, Write before bash for git operations, or git add before git commit), run these operations sequentially instead.\n    - Use `;` only when you need to run commands sequentially but don't care if earlier commands fail\n    - DO NOT use newlines to separate commands (newlines are ok in quoted strings)\n  - AVOID changing directories inside the command. Use the `workdir` parameter to change directories instead.\n    <good-example>\n    Use workdir=\"project\\subdir\" with command: pytest tests\n    </good-example>\n    <bad-example>\n    Set-Location -LiteralPath \"project\\subdir\" && pytest tests\n    </bad-example>\n\n# Background commands\n- Set `background: true` for long, watch, build, or test commands whose output you do not need now. The call returns once the process starts, with a job id and log paths.\n- Read a job with `bgStatus` and stop it with `bgKill` when those tools are available. You are woken automatically when a background job exits.\n- Do not sleep or poll for background completion.\r\n\r\n# Git and GitHub\r\n- Only commit, amend, push, or create PRs when explicitly requested.\r\n- Before committing, inspect `git status`, `git diff`, and `git log --oneline -10`; stage only intended files and never commit secrets.\r\n- Write a concise commit message that matches the repo style.\r\n- Do not update git config, skip hooks, use interactive `-i`, force-push, or create empty commits unless explicitly requested.\r\n- If a commit fails or hooks reject it, fix the issue and create a new commit; do not amend the failed commit.\r\n- Before creating a PR, inspect status, diff, remote tracking, recent commits, and the diff from the base branch.\r\n- Review all commits included in the PR, not just the latest commit.\r\n- Use `gh` for GitHub tasks, including PRs, issues, checks, and releases; return the PR URL when done.\r\n",
+      "parameters": {
+       "$schema": "https://json-schema.org/draft/2020-12/schema",
+       "type": "object",
+       "properties": {
+        "command": {
+         "type": "string",
+         "description": "The command to execute"
+        },
+        "timeout": {
+         "minimum": -9007199254740991,
+         "exclusiveMinimum": 0,
+         "type": "integer",
+         "maximum": 9007199254740991,
+         "description": "Optional timeout in milliseconds. A background command is stopped when it expires; omit for no limit."
+        },
+        "workdir": {
+         "type": "string",
+         "description": "Working directory to execute the command in. Defaults to the current working directory. When possible, avoid changing directories in the command and set the working directory here instead."
+        },
+        "background": {
+         "type": "boolean",
+         "description": "Start the command in the background and return once it is running. Output goes to log files: read them with bgStatus and stop the job with bgKill. You are notified when it exits."
+        }
+       },
+       "required": [
+        "command"
+       ]
+      }
+     }
+    },
+    {
+     "type": "function",
+     "function": {
+      "name": "bgKill",
+      "description": "Stops a background job started by bash with background: true, along with the processes it started. Only jobs from this session can be stopped.",
+      "parameters": {
+       "$schema": "https://json-schema.org/draft/2020-12/schema",
+       "type": "object",
+       "properties": {
+        "jobId": {
+         "type": "string",
+         "description": "Job id returned by bash with background: true"
+        }
+       },
+       "required": [
+        "jobId"
+       ]
+      }
+     }
+    },
+    {
+     "type": "function",
+     "function": {
+      "name": "bgStatus",
+      "description": "Reads background jobs started by bash with background: true: status, pid, exit code, and capped, ANSI-stripped log tails. Omit jobId to list this session's jobs. Completion also arrives as a notice; do not sleep or poll.",
+      "parameters": {
+       "$schema": "https://json-schema.org/draft/2020-12/schema",
+       "type": "object",
+       "properties": {
+        "jobId": {
+         "type": "string",
+         "description": "Job id returned by bash with background: true. Omit to list this session's jobs."
+        },
+        "tail": {
+         "type": "number",
+         "description": "Log lines to return per stream. Default 40, hard cap 80."
+        },
+        "maxChars": {
+         "type": "number",
+         "description": "Max characters per stream tail. Default 4000, hard cap 8000."
+        }
+       }
+      }
+     }
+    },
+    {
+     "type": "function",
+     "function": {
+      "name": "clipboard",
+      "description": "Put text on the user's clipboard so they can paste it. Use when the user asks you to copy something, or when you hand them text they must paste elsewhere (a command, a config snippet, a message). Do not use for ordinary answers or code you are writing to files. Pass only the text to paste: a wrapping code fence and trailing newlines are removed.",
+      "parameters": {
+       "$schema": "https://json-schema.org/draft/2020-12/schema",
+       "type": "object",
+       "properties": {
+        "text": {
+         "type": "string",
+         "description": "Exact text to place on the user's clipboard."
+        }
+       },
+       "required": [
+        "text"
+       ]
+      }
+     }
+    },
+    {
+     "type": "function",
+     "function": {
+      "name": "cua_act",
+      "description": "Act on a native app through cua-driver: up to 64 input steps in ONE call, in order, stopping at the first failure. A step is {tool, args} or {<tool>: args}; tool is click, double_click, right_click, set_value, type_text, press_key, hotkey, scroll, drag, or move_cursor, and args are that driver tool's arguments (cua_raw help: true shows them). Target by element_token from cua_observe, or by name: role (button, textfield, link, checkbox, menuitem, ...), name (label; exact match wins, case-insensitive), nth, and app or window instead of pid/window_id; a named target is found fresh and waited for up to 3 s. A step may add wait_for (before) and expect (up to 4 checks after): {role?, name?, text?, gone?, value?, value_contains?, enabled?, selected?, timeout_ms?}. observe: {} returns what changed after the last step. Input goes to the window in the background and never steals focus; delivery_mode foreground or foreground_fallback raises the window and asks the user unless a cua_takeover is active. Example: {\"app\":\"Calculator\",\"steps\":[{\"click\":{\"role\":\"button\",\"name\":\"6\"}},{\"click\":{\"role\":\"button\",\"name\":\"Equals\"},\"expect\":[{\"name\":\"Result\",\"value_contains\":\"6\"}]}],\"observe\":{}}",
+      "parameters": {
+       "$schema": "https://json-schema.org/draft/2020-12/schema",
+       "type": "object",
+       "properties": {
+        "steps": {
+         "minItems": 1,
+         "maxItems": 64,
+         "description": "Ordered steps: {tool, args} or {<tool>: args}, plus optional wait_for / expect.",
+         "type": "array",
+         "items": {
+          "type": "object"
+         }
+        },
+        "pid": {
+         "minimum": -9007199254740991,
+         "description": "Process id from cua_windows or cua_launch.",
+         "type": "integer",
+         "maximum": 9007199254740991
+        },
+        "window_id": {
+         "minimum": -9007199254740991,
+         "description": "window_id from cua_windows or cua_launch.",
+         "type": "integer",
+         "maximum": 9007199254740991
+        },
+        "app": {
+         "type": "string",
+         "description": "Default app (name) for steps that name no window."
+        },
+        "window": {
+         "type": "string",
+         "description": "Default window title substring."
+        },
+        "observe": {
+         "type": "object",
+         "description": "{} reads what changed after the last step; {include_screenshot: true} also attaches the image."
+        },
+        "delivery_mode": {
+         "type": "string",
+         "enum": [
+          "background",
+          "foreground"
+         ]
+        },
+        "foreground_fallback": {
+         "type": "boolean",
+         "description": "Retry a step its app refuses in the background once in the foreground."
+        },
+        "delay_ms": {
+         "minimum": 0,
+         "maximum": 2000,
+         "type": "integer"
+        }
+       },
+       "required": [
+        "steps"
+       ]
+      }
+     }
+    },
+    {
+     "type": "function",
+     "function": {
+      "name": "cua_close",
+      "description": "Force-close a process through cua-driver; unsaved work is lost. Prefer clicking the window's Close button with cua_act first. Closing a pid oc did not launch with cua_launch asks the user.",
+      "parameters": {
+       "$schema": "https://json-schema.org/draft/2020-12/schema",
+       "type": "object",
+       "properties": {
+        "pid": {
+         "minimum": -9007199254740991,
+         "description": "Process id from cua_windows or cua_launch.",
+         "type": "integer",
+         "maximum": 9007199254740991
+        }
+       },
+       "required": [
+        "pid"
+       ]
+      }
+     }
+    },
+    {
+     "type": "function",
+     "function": {
+      "name": "cua_launch",
+      "description": "Launch a native app through cua-driver without bringing it to the front (it never steals focus). Returns its pid and windows. oc remembers the pid, so cua_close can close it without asking.",
+      "parameters": {
+       "$schema": "https://json-schema.org/draft/2020-12/schema",
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string",
+         "description": "App name, resolved through the Start menu (works for Store apps such as Calculator and Notepad)."
+        },
+        "path": {
+         "type": "string",
+         "description": "Full path to an executable. Wins over name."
+        },
+        "aumid": {
+         "type": "string",
+         "description": "Packaged app id (AUMID)."
+        },
+        "arguments": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         },
+         "description": "Command-line arguments."
+        },
+        "urls": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         },
+         "description": "URLs to open in the default browser."
+        }
+       }
+      }
+     }
+    },
+    {
+     "type": "function",
+     "function": {
+      "name": "cua_observe",
+      "description": "Read a native window's accessibility tree through cua-driver, in the background. Row [N] has element_token \"<snapshot_id>:N\" for cua_act. Re-reads return only what changed since your last read of the window unless full is set. No screenshot unless asked; prefer the tree.",
+      "parameters": {
+       "$schema": "https://json-schema.org/draft/2020-12/schema",
+       "type": "object",
+       "properties": {
+        "pid": {
+         "minimum": -9007199254740991,
+         "description": "Process id from cua_windows or cua_launch.",
+         "type": "integer",
+         "maximum": 9007199254740991
+        },
+        "window_id": {
+         "minimum": -9007199254740991,
+         "description": "window_id from cua_windows or cua_launch.",
+         "type": "integer",
+         "maximum": 9007199254740991
+        },
+        "query": {
+         "type": "string",
+         "description": "Case-insensitive substring: only matching rows and their ancestors, original indices kept."
+        },
+        "full": {
+         "type": "boolean",
+         "description": "Read the whole tree instead of only what changed since your last read of this window."
+        },
+        "max_elements": {
+         "minimum": -9007199254740991,
+         "type": "integer",
+         "maximum": 9007199254740991,
+         "description": "Cap on nodes walked. Default 250."
+        },
+        "timeout_ms": {
+         "minimum": -9007199254740991,
+         "type": "integer",
+         "maximum": 9007199254740991,
+         "description": "Time budget for the tree walk. Default 5000; raise it if a read returns 0 elements."
+        },
+        "screenshot": {
+         "type": "string",
+         "enum": [
+          "view",
+          "file"
+         ],
+         "description": "view: attach the window image (costs tokens; for surfaces the tree misses). file: save a PNG and return its path (evidence)."
+        },
+        "region": {
+         "type": "object",
+         "properties": {
+          "x1": {
+           "type": "number"
+          },
+          "y1": {
+           "type": "number"
+          },
+          "x2": {
+           "type": "number"
+          },
+          "y2": {
+           "type": "number"
+          }
+         },
+         "required": [
+          "x1",
+          "y1",
+          "x2",
+          "y2"
+         ],
+         "description": "Return a zoomed image of this window-local pixel rectangle instead of the tree."
+        }
+       },
+       "required": [
+        "pid",
+        "window_id"
+       ]
+      }
+     }
+    },
+    {
+     "type": "function",
+     "function": {
+      "name": "cua_raw",
+      "description": "Call any other cua-driver tool: browser, clipboard, menus, window frames, sessions, cursor, diagnostics. No tool: list them. help: true: that tool's description and argument schema, without calling it. Prefer the typed cua_* tools. Your session label is added for you. Foreground input, file transfer, and full-screen capture ask the user; config, install, recording, and clipboard_read are blocked.",
+      "parameters": {
+       "$schema": "https://json-schema.org/draft/2020-12/schema",
+       "type": "object",
+       "properties": {
+        "tool": {
+         "type": "string",
+         "description": "Driver tool name. Omit to list them."
+        },
+        "args": {
+         "type": "object",
+         "description": "That tool's arguments."
+        },
+        "help": {
+         "type": "boolean",
+         "description": "Return the tool's description and argument schema without calling it."
+        }
+       }
+      }
+     }
+    },
+    {
+     "type": "function",
+     "function": {
+      "name": "cua_takeover",
+      "description": "Ask the user for a time-boxed takeover of the PC: while it lasts, cua foreground input (delivery_mode foreground, foreground_fallback, bring_to_front, desktop targets, run_script) runs without asking per call. Use only after the user agreed to step away. Outside a takeover each foreground call asks.",
+      "parameters": {
+       "$schema": "https://json-schema.org/draft/2020-12/schema",
+       "type": "object",
+       "properties": {
+        "minutes": {
+         "minimum": 0,
+         "maximum": 30,
+         "description": "1 to 30 starts a takeover (the user approves it); 0 ends it.",
+         "type": "integer"
+        }
+       },
+       "required": [
+        "minutes"
+       ]
+      }
+     }
+    },
+    {
+     "type": "function",
+     "function": {
+      "name": "cua_verify",
+      "description": "Check predicates against one window through cua-driver; each comes back satisfied, unsatisfied, or unknown. Unknown never means success. Use at test checkpoints.",
+      "parameters": {
+       "$schema": "https://json-schema.org/draft/2020-12/schema",
+       "type": "object",
+       "properties": {
+        "pid": {
+         "minimum": -9007199254740991,
+         "description": "Process id from cua_windows or cua_launch.",
+         "type": "integer",
+         "maximum": 9007199254740991
+        },
+        "window_id": {
+         "minimum": -9007199254740991,
+         "description": "window_id from cua_windows or cua_launch.",
+         "type": "integer",
+         "maximum": 9007199254740991
+        },
+        "expect": {
+         "minItems": 1,
+         "maxItems": 8,
+         "description": "Predicates, all must hold: {\"element\": {\"selector\": {\"role\"?, \"label_contains\"?}, \"exists\"?: true, \"enabled\"?, \"selected\"?, \"value_equals\"?}} or {\"window\": {\"exists\"?, \"bounds\"?: {x, y, width, height, tolerance_px?}}}.",
+         "type": "array",
+         "items": {
+          "type": "object"
+         }
+        },
+        "timeout_ms": {
+         "minimum": -9007199254740991,
+         "type": "integer",
+         "maximum": 9007199254740991
+        },
+        "stable_samples": {
+         "minimum": -9007199254740991,
+         "type": "integer",
+         "maximum": 9007199254740991,
+         "description": "Reads the state must hold for."
+        }
+       },
+       "required": [
+        "pid",
+        "window_id",
+        "expect"
+       ]
+      }
+     }
+    },
+    {
+     "type": "function",
+     "function": {
+      "name": "cua_windows",
+      "description": "List top-level windows (pid, window_id, app, title, bounds) through cua-driver, to find the window to observe or act on.",
+      "parameters": {
+       "$schema": "https://json-schema.org/draft/2020-12/schema",
+       "type": "object",
+       "properties": {
+        "pid": {
+         "minimum": -9007199254740991,
+         "description": "Process id from cua_windows or cua_launch.",
+         "type": "integer",
+         "maximum": 9007199254740991
+        },
+        "app": {
+         "type": "string",
+         "description": "App name filter, e.g. Calculator."
+        },
+        "on_screen_only": {
+         "type": "boolean",
+         "description": "Skip minimized and hidden windows."
+        }
+       }
+      }
+     }
+    },
+    {
+     "type": "function",
+     "function": {
+      "name": "glob",
+      "description": "- Fast file pattern matching tool that works with any codebase size\r\n- Supports glob patterns like \"**/*.js\" or \"src/**/*.ts\"\r\n- Returns matching file paths\r\n- Hidden files and directories (dotfiles) are skipped unless `hidden` is true\r\n- Use this tool when you need to find files by name patterns\r\n- When you are doing an open-ended search that may require multiple rounds of globbing and grepping, use the Task tool instead\r\n- You have the capability to call multiple tools in a single response. It is always better to speculatively perform multiple searches as a batch that are potentially useful.\r\n",
+      "parameters": {
+       "$schema": "https://json-schema.org/draft/2020-12/schema",
+       "type": "object",
+       "properties": {
+        "pattern": {
+         "type": "string",
+         "description": "The glob pattern to match files against"
+        },
+        "path": {
+         "type": "string",
+         "description": "The directory to search in. If not specified, the current working directory will be used. IMPORTANT: Omit this field to use the default directory. DO NOT enter \"undefined\" or \"null\" - simply omit it for the default behavior. Must be a valid directory path if provided."
+        },
+        "hidden": {
+         "type": "boolean",
+         "description": "Include hidden files and directories (default: false)."
+        }
+       },
+       "required": [
+        "pattern"
+       ]
+      }
+     }
+    },
+    {
+     "type": "function",
+     "function": {
+      "name": "grep",
+      "description": "- Fast content search tool that works with any codebase size\r\n- Searches file contents using regular expressions\r\n- Supports full regex syntax (eg. \"log.*Error\", \"function\\s+\\w+\", etc.)\r\n- Set `literal` to match exact text without regex escaping, and `caseSensitive: false` to ignore case\r\n- Filter files by pattern with the include parameter (eg. \"*.js\", \"*.{ts,tsx}\")\r\n- Returns file paths and line numbers with matching lines\r\n- Use this tool when you need to find files containing specific patterns\r\n- If you need to identify/count the number of matches within files, use the Bash tool with `rg` (ripgrep) directly. Do NOT use `grep`.\r\n- When you are doing an open-ended search that may require multiple rounds of globbing and grepping, use the Task tool instead\r\n",
+      "parameters": {
+       "$schema": "https://json-schema.org/draft/2020-12/schema",
+       "type": "object",
+       "properties": {
+        "pattern": {
+         "type": "string",
+         "description": "Regular expression or literal text to match in file contents"
+        },
+        "path": {
+         "type": "string",
+         "description": "The directory to search in. Defaults to the current working directory."
+        },
+        "include": {
+         "type": "string",
+         "description": "File pattern to include in the search (e.g. \"*.js\", \"*.{ts,tsx}\")"
+        },
+        "literal": {
+         "type": "boolean",
+         "description": "Treat `pattern` as exact text instead of a regular expression (default: false)."
+        },
+        "caseSensitive": {
+         "type": "boolean",
+         "description": "Use case-sensitive matching (default: true)."
+        }
+       },
+       "required": [
+        "pattern"
+       ]
+      }
+     }
+    },
+    {
+     "type": "function",
+     "function": {
+      "name": "models",
+      "description": "Search the models available to use. Use this to turn a model name the user mentions into an exact provider/model id (and variant) for the task tool's `model` parameter. Check your own provider first.",
+      "parameters": {
+       "$schema": "https://json-schema.org/draft/2020-12/schema",
+       "type": "object",
+       "properties": {
+        "query": {
+         "type": "string",
+         "description": "Text to search for in model names and IDs."
+        },
+        "provider": {
+         "type": "string",
+         "description": "Provider ID or name to filter by. Try your own provider first."
+        },
+        "all": {
+         "type": "boolean",
+         "description": "Include older versions of each model family. By default only the newest version is listed."
+        },
+        "limit": {
+         "minimum": 1,
+         "maximum": 100,
+         "type": "integer",
+         "description": "Maximum number of models to return. Defaults to 20."
+        },
+        "offset": {
+         "minimum": 0,
+         "type": "integer",
+         "maximum": 9007199254740991,
+         "description": "Number of models to skip, for paging through results."
+        }
+       }
+      }
+     }
+    },
+    {
+     "type": "function",
+     "function": {
+      "name": "question",
+      "description": "Use this tool when you need to ask the user questions during execution. This allows you to:\r\n1. Gather user preferences or requirements\r\n2. Clarify ambiguous instructions\r\n3. Get decisions on implementation choices as you work\r\n4. Offer choices to the user about what direction to take.\r\n\r\nAsk only when a missing answer materially changes scope, correctness, or a consequential choice, and the code cannot answer it; otherwise pick the smallest sensible default. Once you do need an answer from the user, ask it with this tool rather than in plain text, including open-ended questions. Explanations, rhetorical questions, and answering the user's own questions do not need it.\r\n\r\nUsage notes:\r\n- The form always includes a \"Type your own answer\" field; don't include \"Other\" or catch-all options\r\n- For an open-ended question, pass `options: []`; don't invent choices just to fill the list\r\n- Batch related questions into one call\r\n- Answers are returned as arrays of labels or typed text; set `multiple: true` to allow selecting more than one\r\n- If you recommend a specific option, make that the first option in the list and add \"(Recommended)\" at the end of the label\r\n- Wait for the answer. If the user dismisses the form, treat that as no answer: do not guess or repeat the question in plain text\r\n",
+      "parameters": {
+       "$schema": "https://json-schema.org/draft/2020-12/schema",
+       "type": "object",
+       "properties": {
+        "questions": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "question": {
+            "type": "string",
+            "description": "Complete question"
+           },
+           "header": {
+            "type": "string",
+            "description": "Very short label (max 30 chars)"
+           },
+           "options": {
+            "type": "array",
+            "items": {
+             "type": "object",
+             "properties": {
+              "label": {
+               "type": "string",
+               "description": "Display text (1-5 words, concise)"
+              },
+              "description": {
+               "type": "string",
+               "description": "Explanation of choice"
+              }
+             },
+             "required": [
+              "label",
+              "description"
+             ]
+            },
+            "description": "Available choices"
+           },
+           "multiple": {
+            "type": "boolean",
+            "description": "Allow selecting multiple choices"
+           }
+          },
+          "required": [
+           "question",
+           "header",
+           "options"
+          ]
+         },
+         "description": "Questions to ask"
+        }
+       },
+       "required": [
+        "questions"
+       ]
+      }
+     }
+    },
+    {
+     "type": "function",
+     "function": {
+      "name": "read",
+      "description": "Read a file or directory from the local filesystem. If the path does not exist, an error is returned.\r\n\r\nUsage:\r\n- The filePath parameter should be an absolute path.\r\n- By default, this tool returns up to 2000 lines from the start of the file.\r\n- The offset parameter is the line number to start from (1-indexed).\r\n- To read later sections, call this tool again with a larger offset.\r\n- Use the grep tool to find specific content in large files or files with long lines.\r\n- If you are unsure of the correct file path, use the glob tool to look up filenames by glob pattern.\r\n- Contents are returned with each line prefixed by its line number as `<line>: <content>`. For example, if a file has contents \"foo\\n\", you will receive \"1: foo\\n\". The prefix is for reference and is not part of the file content. For directories, entries are returned one per line (without line numbers) with a trailing `/` for subdirectories.\r\n- Any line longer than 2000 characters is truncated.\r\n- Call this tool in parallel when you know there are multiple files you want to read.\r\n- Avoid tiny repeated slices (30 line chunks). Prefer one larger read over many small slices.\r\n- This tool can read image files and PDFs and present them directly as file attachments.\r\n- Reading a directory also loads that directory's AGENTS.md instructions, as reading a file does for its folders.\r\n",
+      "parameters": {
+       "$schema": "https://json-schema.org/draft/2020-12/schema",
+       "type": "object",
+       "properties": {
+        "filePath": {
+         "type": "string",
+         "description": "The absolute path to the file or directory to read"
+        },
+        "offset": {
+         "minimum": 0,
+         "type": "integer",
+         "maximum": 9007199254740991,
+         "description": "The line or directory entry to start reading from (1-based)"
+        },
+        "limit": {
+         "minimum": 0,
+         "type": "integer",
+         "maximum": 9007199254740991,
+         "description": "The maximum number of lines or directory entries to read (defaults to 2000)"
+        }
+       },
+       "required": [
+        "filePath"
+       ]
+      }
+     }
+    },
+    {
+     "type": "function",
+     "function": {
+      "name": "rename_file",
+      "description": "Renames a file in place: same folder, new name.\n\nUsage:\n- `filePath` is the file to rename. `newName` is the new file name only, not a path; it cannot contain `/` or `\\`.\n- Fails if a file with the new name already exists, or if `filePath` is a folder.\n- To move a file to another folder, this tool cannot help; ask the user.\n",
+      "parameters": {
+       "$schema": "https://json-schema.org/draft/2020-12/schema",
+       "type": "object",
+       "properties": {
+        "filePath": {
+         "type": "string",
+         "description": "The file to rename (absolute path preferred)"
+        },
+        "newName": {
+         "type": "string",
+         "description": "The new file name only, not a path (no / or \\)"
+        }
+       },
+       "required": [
+        "filePath",
+        "newName"
+       ]
+      }
+     }
+    },
+    {
+     "type": "function",
+     "function": {
+      "name": "run_after_turn",
+      "description": "Runs an executable or .ps1 script after your turn ends. Call it as your last tool call, then end the turn with a short reply.\r\n\r\nOnly call it when the user explicitly asked for it (for example with a slash command). If you think it would help as part of a plan or process, ask the user first and wait for their approval.\r\n",
+      "parameters": {
+       "$schema": "https://json-schema.org/draft/2020-12/schema",
+       "type": "object",
+       "properties": {
+        "exe": {
+         "type": "string",
+         "description": "Absolute path to the executable or .ps1 script"
+        },
+        "args": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         },
+         "description": "Arguments for the executable"
+        }
+       },
+       "required": [
+        "exe"
+       ]
+      }
+     }
+    },
+    {
+     "type": "function",
+     "function": {
+      "name": "schedule_cancel",
+      "description": "Cancel one of this session's scheduled prompts by id.",
+      "parameters": {
+       "$schema": "https://json-schema.org/draft/2020-12/schema",
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "string",
+         "description": "Scheduled prompt id from schedule_prompt or schedule_list"
+        }
+       },
+       "required": [
+        "id"
+       ]
+      }
+     }
+    },
+    {
+     "type": "function",
+     "function": {
+      "name": "schedule_list",
+      "description": "List this session's scheduled prompts that have not been sent yet.",
+      "parameters": {
+       "type": "object",
+       "properties": {},
+       "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+     }
+    },
+    {
+     "type": "function",
+     "function": {
+      "name": "schedule_prompt",
+      "description": "Schedule a prompt to be sent later, once. Give `at` or `delaySeconds`. The schedule is kept by oc and survives restarts. To repeat, schedule the next run from inside the scheduled prompt.",
+      "parameters": {
+       "$schema": "https://json-schema.org/draft/2020-12/schema",
+       "type": "object",
+       "properties": {
+        "prompt": {
+         "type": "string",
+         "description": "The prompt to send when the time comes"
+        },
+        "at": {
+         "type": "string",
+         "description": "Local time to send it, `YYYY-MM-DD HH:MM` (the `time` tool's format also works)"
+        },
+        "delaySeconds": {
+         "type": "number",
+         "description": "Send it this many seconds from now"
+        },
+        "target": {
+         "type": "string",
+         "enum": [
+          "current",
+          "fork",
+          "new"
+         ],
+         "description": "Where it runs: this session (default), a fork of it, or a new session"
+        }
+       },
+       "required": [
+        "prompt"
+       ]
+      }
+     }
+    },
+    {
+     "type": "function",
+     "function": {
+      "name": "session_rename",
+      "description": "Rename a session, or omit sessionID to rename the current session. Use a short, specific title that summarizes the work being done.",
+      "parameters": {
+       "$schema": "https://json-schema.org/draft/2020-12/schema",
+       "type": "object",
+       "properties": {
+        "sessionID": {
+         "pattern": "^ses",
+         "type": "string",
+         "description": "Omit to rename the current session."
+        },
+        "title": {
+         "type": "string",
+         "description": "New session title."
+        }
+       },
+       "required": [
+        "title"
+       ]
+      }
+     }
+    },
+    {
+     "type": "function",
+     "function": {
+      "name": "skill",
+      "description": "Load a specialized skill when the task at hand matches one of the skills listed in the system prompt.\r\n\r\nUse this tool to inject the skill's instructions and resources into current conversation. The output may contain detailed workflow guidance as well as references to scripts, files, etc in the same directory as the skill.\r\n\r\nThe skill name must match one of the skills listed in your system prompt.\r\n",
+      "parameters": {
+       "$schema": "https://json-schema.org/draft/2020-12/schema",
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string",
+         "description": "The name of the skill from available_skills"
+        }
+       },
+       "required": [
+        "name"
+       ]
+      }
+     }
+    },
+    {
+     "type": "function",
+     "function": {
+      "name": "task",
+      "description": "Launch a new agent to handle complex, multistep tasks autonomously.\r\n\r\nWhen using the Task tool, specify a subagent_type parameter to select which agent type to use. If omitted, the configured default_subagent is used.\r\n\r\nWhen NOT to use the Task tool:\r\n- If you want to read a specific file path, use the Read or Glob tool instead of the Task tool, to find the match more quickly\r\n- If you are searching for a specific class definition like \"class Foo\", use the Grep tool instead, to find the match more quickly\r\n- If you are searching for code within a specific file or set of 2-3 files, use the Read tool instead of the Task tool, to find the match more quickly\r\n- If no available agent is a good fit for the task, use other tools directly\r\n\r\n\r\nUsage notes:\r\n1. Launch multiple agents concurrently whenever possible, to maximize performance; to do that, use a single message with multiple tool uses\r\n2. Once you have delegated work to an agent, do not duplicate that work yourself. Continue with non-overlapping tasks, or wait for the result. For background tasks, you will be notified automatically when the result is ready.\r\n3. When the agent is done, it will return a single message back to you. The result returned by the agent is not visible to the user. To show the user the result, you should send a text message back to the user with a concise summary of the result. The output includes a task_id you can reuse later to continue the same subagent session.\r\n4. Each agent invocation starts with a fresh context unless you provide task_id to resume the same subagent session (which continues with its previous messages and tool outputs). When starting fresh, your prompt should contain a highly detailed task description for the agent to perform autonomously and you should specify exactly what information the agent should return back to you in its final and only message to you.\r\n5. The agent's outputs should generally be trusted\r\n6. Clearly tell the agent whether you expect it to write code or just to do research (search, file reads, web fetches, etc.), since it is not aware of the user's intent. Tell it how to verify its work if possible (e.g., relevant test commands).\r\n7. If the agent description mentions that it should be used proactively, then you should try your best to use it without the user having to ask for it first. Use your judgement.\r\n\n\nBackground mode: background=true launches the subagent asynchronously and returns immediately. Foreground is the default; use it when you need the result before continuing. Use background only for independent work that can run while you continue elsewhere. You will be notified automatically when it finishes.\nAvailable agent types and the tools they have access to:\n- explore: Fast agent specialized for exploring codebases. Use this when you need to quickly find files by patterns (eg. \"src/components/**/*.tsx\"), search code for keywords (eg. \"API endpoints\"), or answer questions about the codebase (eg. \"how do API endpoints work?\"). When calling this agent, specify the desired thoroughness level: \"quick\" for basic searches, \"medium\" for moderate exploration, or \"very thorough\" for comprehensive analysis across multiple locations and naming conventions.\n- general: General-purpose agent for researching complex questions and executing multi-step tasks. Use this agent to execute multiple units of work in parallel.",
+      "parameters": {
+       "$schema": "https://json-schema.org/draft/2020-12/schema",
+       "type": "object",
+       "properties": {
+        "description": {
+         "type": "string",
+         "description": "A short (3-5 words) description of the task"
+        },
+        "prompt": {
+         "type": "string",
+         "description": "The task for the agent to perform"
+        },
+        "subagent_type": {
+         "type": "string",
+         "description": "The type of specialized agent to use for this task; uses default_subagent when omitted"
+        },
+        "task_id": {
+         "type": "string",
+         "description": "This should only be set if you mean to resume a previous task (you can pass a prior task_id and the task will continue the same subagent session as before instead of creating a fresh one)"
+        },
+        "command": {
+         "type": "string",
+         "description": "The command that triggered this task"
+        },
+        "model": {
+         "type": "string",
+         "description": "Model for this call only, as provider/model or provider/model#variant. Replaces the agent's model for this call; the agent's permissions and prompt still apply. Omit unless the user asked for a specific model; use the models tool to find exact ids"
+        },
+        "background": {
+         "type": "boolean",
+         "description": "Run the agent in the background. You will be notified when it completes. DO NOT sleep, poll, or proactively check on its progress"
+        }
+       },
+       "required": [
+        "description",
+        "prompt"
+       ]
+      }
+     }
+    },
+    {
+     "type": "function",
+     "function": {
+      "name": "task_cancel",
+      "description": "Stop a background subagent task this chat started, by its task_id. Its session keeps the work so far.",
+      "parameters": {
+       "$schema": "https://json-schema.org/draft/2020-12/schema",
+       "type": "object",
+       "properties": {
+        "task_id": {
+         "type": "string",
+         "description": "task_id of a background task this chat started"
+        }
+       },
+       "required": [
+        "task_id"
+       ]
+      }
+     }
+    },
+    {
+     "type": "function",
+     "function": {
+      "name": "time",
+      "description": "Returns the user's current local date, time, and UTC offset.",
+      "parameters": {
+       "type": "object",
+       "properties": {},
+       "$schema": "https://json-schema.org/draft/2020-12/schema"
+      }
+     }
+    },
+    {
+     "type": "function",
+     "function": {
+      "name": "webfetch",
+      "description": "- Fetches content from a specified URL\r\n- Takes a URL and optional format as input\r\n- Fetches the URL content, converts to requested format (markdown by default)\r\n- Returns the content in the specified format\r\n- Use this tool when you need to retrieve and analyze web content\r\n\r\nUsage notes:\r\n  - IMPORTANT: if another tool is present that offers better web fetching capabilities, is more targeted to the task, or has fewer restrictions, prefer using that tool instead of this one.\r\n  - The URL must be a fully-formed valid URL\r\n  - HTTP URLs will be automatically upgraded to HTTPS\r\n  - Format options: \"markdown\" (default), \"text\", or \"html\"\r\n  - This tool is read-only and does not modify any files\r\n  - Results may be summarized if the content is very large\r\n",
+      "parameters": {
+       "$schema": "https://json-schema.org/draft/2020-12/schema",
+       "type": "object",
+       "properties": {
+        "url": {
+         "type": "string",
+         "description": "The URL to fetch content from"
+        },
+        "format": {
+         "type": "string",
+         "enum": [
+          "text",
+          "markdown",
+          "html"
+         ],
+         "description": "The format to return the content in (text, markdown, or html). Defaults to markdown.",
+         "default": "markdown"
+        },
+        "timeout": {
+         "type": "number",
+         "description": "Optional timeout in seconds (max 120)"
+        }
+       },
+       "required": [
+        "url"
+       ]
+      }
+     }
+    }
+   ],
+   "tool_choice": "auto",
+   "stream": true,
+   "stream_options": {
+    "include_usage": true
+   }
+  }
+ }
+]

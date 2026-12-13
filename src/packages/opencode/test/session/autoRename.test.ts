@@ -268,6 +268,11 @@ it.instance(
         },
       })
       yield* fixture.llm.pushMatch(naming, httpError(400, { error: { message: "Rename unavailable" } }))
+      // The rename agent's only fallback is the conversation's own model; it fails too.
+      yield* fixture.llm.pushMatch(
+        (hit) => conversation(hit) && JSON.stringify(hit.body).includes("Generate a concise title"),
+        httpError(400, { error: { message: "Rename unavailable" } }),
+      )
       yield* fixture.llm.textMatch(conversation, "reply despite naming failure")
       const first = yield* fixture.prompt.prompt({
         sessionID: session.id,

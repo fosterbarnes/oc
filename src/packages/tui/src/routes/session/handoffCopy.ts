@@ -4,7 +4,7 @@ import { commandUse } from "../../prompt/slash"
 // Built-in `/prompt` (`Command.Default.PROMPT` in opencode/src/command/index.ts).
 const HANDOFF_COMMAND = "prompt"
 
-// Reply text of the newest finished `/prompt` turn, also when composed (`/spit /prompt`). A turn spans every
+// Reply text of the newest finished `/prompt` turn, also when composed (`/plan /prompt`). A turn spans every
 // assistant step answering one user message; aborted, failed, or still-running turns return nothing.
 export function handoffTurn(messages: readonly Message[], parts: (messageID: string) => readonly Part[]) {
   const last = messages.findLast((message): message is AssistantMessage => message.role === "assistant")

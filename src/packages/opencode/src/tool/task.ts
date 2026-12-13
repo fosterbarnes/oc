@@ -128,6 +128,8 @@ export const SESSION_NOTICE_KEY = "sessionNotice"
 /**
  * Appends one synthetic notice to a session and wakes its loop. Only maintenance is waited on: a running
  * turn takes the notice through runner coalescing. A cancel that lands while the notice waits drops it.
+ * The notice carries no command rules of its own: `continuedTurnRules` gives it the rules in force at the
+ * latest user message, so a command the user left since the job started does not come back.
  */
 export const notifySession = Effect.fn("TaskTool.notifySession")(function* (
   ops: TaskPromptOps,
@@ -136,7 +138,6 @@ export const notifySession = Effect.fn("TaskTool.notifySession")(function* (
     text: string
     agent?: string
     variant?: string
-    turnPermission?: PermissionV1.Ruleset
   },
 ) {
   const epoch = yield* ops.cancellation(input.sessionID)
@@ -150,7 +151,6 @@ export const notifySession = Effect.fn("TaskTool.notifySession")(function* (
       sessionID: input.sessionID,
       agent: input.agent,
       variant: input.variant,
-      turnPermission: input.turnPermission,
       parts: [{ type: "text", synthetic: true, text: input.text, metadata: { [SESSION_NOTICE_KEY]: true } }],
     }),
   )
@@ -412,7 +412,6 @@ export const TaskTool = Tool.define(
           sessionID: ctx.sessionID,
           agent: currentParent.agent ?? ctx.agent,
           variant,
-          turnPermission: ctx.extra?.turnPermission,
           text: renderOutput({
             sessionID: nextSession.id,
             state,

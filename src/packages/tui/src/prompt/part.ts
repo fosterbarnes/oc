@@ -129,7 +129,7 @@ export function expandTrackedPastedText(text: string, ranges: { start: number; e
     .reduce((result, part) => displaySlice(result, 0, part.start) + part.text + displaySlice(result, part.end), text)
 }
 
-// Commands come only from typed text: a pasted block that mentions `/imp` must not run it. Pastes stay
+// Commands come only from typed text: a pasted block that mentions `/review` must not run it. Pastes stay
 // opaque private-use markers while commands are stripped, then expand back into the request.
 export function typedSlashCommands(
   text: string,

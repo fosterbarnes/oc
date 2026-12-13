@@ -2189,7 +2189,7 @@ export function Prompt(props: PromptProps) {
                 <Show when={local.agent.current()} fallback={<box height={1} />}>
                   {(agent) => (
                     <>
-                      {/* Agent and active command as one token (`Build/imp`) so it never wraps; the model truncates first. */}
+                      {/* Agent and active command as one token (`Build/review`) so it never wraps; the model truncates first. */}
                       <text flexShrink={0} wrapMode="none" fg={fadeColor(highlight(), agentMetaAlpha())}>
                         {store.mode === "shell" ? "Shell" : local.agent.label(agent().name)}
                         <Show when={store.mode === "normal" && active()}>

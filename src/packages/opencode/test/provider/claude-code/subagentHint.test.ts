@@ -36,14 +36,11 @@ test("subagent dispatch hint names the OpenCode proxy tools", () => {
   assert.match(SUBAGENT_DISPATCH_HINT, /config files/i)
 })
 
-// Claude Code once used a desktop-only ~/.claude skill that shelled out to
-// `opencode.exe run`. Both rules hold even with no proxy or `task` denied:
-// oc skills still load and Bash can still run.
-test("tool environment note always prefers oc skills and forbids shell subagents", () => {
+// Claude Code once used a skill that shelled out to `opencode.exe run`. The rule
+// holds even with no proxy or `task` denied: Bash can still run.
+test("tool environment note always forbids shell subagents", () => {
   for (const tools of [[], ["session_tail"], ["task"]]) {
     const note = buildToolEnvironmentNote(tools)
-    assert.match(note, /prefer OpenCode skills \(`oc:<name>`\) over .*`~\/\.claude\/skills`/)
-    assert.match(note, /Skills built into Claude Code are fine/)
     assert.match(note, /Never start an OpenCode subagent through a shell \(`opencode run`/)
   }
 })
@@ -396,9 +393,8 @@ test("tool environment note names the proxy prefix and how to load a deferred to
   const command = buildToolEnvironmentNote(["read", "edit", "write"], ["edit", "write"])
   assert.match(command, /This command limits edit, write, so Claude Code's own versions are off this turn/)
   assert.match(command, /ToolSearch \(`select:mcp__opencode_proxy__<name>`\)/)
-  // oc skills are advertised only while Claude's Skill is on to load them.
-  assert.match(buildToolEnvironmentNote([]), /oc:<name>/)
-  assert.doesNotMatch(buildToolEnvironmentNote(["skill"], ["skill"], false), /oc:<name>/)
+  // The user's own ~/.claude/skills are theirs to use: the note never steers Claude away from them.
+  assert.doesNotMatch(buildToolEnvironmentNote(["task"]), /~\/\.claude\/skills/)
 })
 
 // The dispatch and question sections live inside the one note and appear
@@ -413,16 +409,16 @@ test("tool environment note carries the task and question sections only when liv
 
 // Claude Code brings its own prompt, CLAUDE.md and AGENTS.md: without forwarded
 // instructions, the appended file carries only the agent prompt and tool note.
-test("appended prompt without instructions is the agent prompt, tool note and multi-step hint", () => {
+// oc continues incomplete turns itself (autoContinueIncompleteTurns), so no "press continue" hint is sent.
+test("appended prompt without instructions is the agent prompt and tool note", () => {
   const file = buildAppendedSystemPrompt({
     agentPrompt: "AGENT PROMPT",
-    multiStepHint: true,
     toolEnvironment: buildToolEnvironmentNote(["task"]),
   })!
   const text = readFileSync(file, "utf8")
   assert.ok(text.startsWith("AGENT PROMPT"))
   assert.ok(text.indexOf("## OpenCode tools") > 0)
-  assert.match(text, /## Continuing through multi-step tasks/)
+  assert.doesNotMatch(text, /press "continue"|multi-step tasks/)
   assert.doesNotMatch(text, /<available_skills>|<env>|Instructions from:|Runtime environment/)
   assert.equal(buildAppendedSystemPrompt({}), undefined)
 })

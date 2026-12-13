@@ -229,8 +229,6 @@ export class ApiWarmupStoreError extends Schema.ErrorClass<ApiWarmupStoreError>(
 ) {}
 
 export type WarmupSetInputType = typeof WarmupSetInput.Type
-export type WarmupAccountType = typeof WarmupAccount.Type
-export type WarmupStateType = typeof WarmupState.Type
 
 export const GlobalApi = HttpApi.make("global").add(
   HttpApiGroup.make("global")

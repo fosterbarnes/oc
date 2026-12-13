@@ -52,6 +52,8 @@ export type Info = Omit<Schema.Schema.Type<typeof Info>, "template"> & {
   toolHost?: ConfigCommandV1.ToolHost
   pushSession?: boolean
   suggest?: boolean
+  // Runs for its own turn only and never becomes the active command (built-in /init and /prompt).
+  oneShot?: boolean
 }
 
 export function hints(template: string) {
@@ -144,6 +146,7 @@ const layer = Layer.effect(
           return PROMPT_INITIALIZE.replace("${path}", ctx.worktree)
         },
         hints: hints(PROMPT_INITIALIZE),
+        oneShot: true,
       }
       commands[Default.REVIEW] = {
         name: Default.REVIEW,
@@ -167,6 +170,7 @@ const layer = Layer.effect(
         // Writing the prompt never changes files; reads stay allowed so cited paths can be checked.
         permission: { edit: "deny" },
         hints: hints(PROMPT_HANDOFF),
+        oneShot: true,
       }
 
       for (const [name, command] of Object.entries(loaded.commands)) {

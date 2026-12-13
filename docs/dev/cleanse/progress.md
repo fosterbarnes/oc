@@ -5,9 +5,9 @@ Branch `oc-cleanse`, created from `main` at `0a56681` with the earlier session's
 | Phase | State | Commit |
 | --- | --- | --- |
 | 1. Audit what reaches the model and drives a turn | done | 7e29db2 |
-| 2. Triage every feature | done | (Phase 2 commit, see `git log main..oc-cleanse`) |
-| 3. Execute | in progress | |
-| 4. Upstream catch-up | not started | |
+| 2. Triage every feature | done | 760e560 |
+| 3. Execute | done | (Phase 3 commit, see `git log main..oc-cleanse`) |
+| 4. Upstream catch-up | in progress | |
 | Finish (docs, version, build notes, report, suite, build) | not started | |
 
 Phase 1 output: `audit.md` (A1-A34, turn flows, personal names), `captures/`, `proposedConfig.md`, `verification.md`.

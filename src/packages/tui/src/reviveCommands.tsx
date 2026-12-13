@@ -459,15 +459,11 @@ export function useMirrorRevive(toast: ToastContext) {
   onCleanup(() => watcher.close())
 }
 
-// Release version the user chose to skip; the startup notice stays quiet until a newer one ships.
-export const SKIPPED_VERSION = "skipped_version"
-
 // One check per TUI start. Installing always goes through /update, never automatically.
-export async function updateNotice(toast: ToastContext, skipped: string | undefined) {
+export async function updateNotice(toast: ToastContext) {
   if (InstallationLocal) return
   const release = await OcRelease.lookup().catch(() => undefined)
   if (!release || !OcRelease.isNewer(release.version, InstallationDisplayVersion)) return
-  if (skipped && !OcRelease.isNewer(release.version, skipped)) return
   toast.show({
     title: "Update available",
     message: `oc v${release.version} is available. Run /update to install it.`,
