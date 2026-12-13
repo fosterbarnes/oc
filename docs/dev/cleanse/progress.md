@@ -4,9 +4,9 @@ Branch `oc-cleanse`, created from `main` at `0a56681` with the earlier session's
 
 | Phase | State | Commit |
 | --- | --- | --- |
-| 1. Audit what reaches the model and drives a turn | done | (Phase 1 commit, see `git log main..oc-cleanse`) |
-| 2. Triage every feature | not started | |
-| 3. Execute | not started | |
+| 1. Audit what reaches the model and drives a turn | done | 7e29db2 |
+| 2. Triage every feature | done | (Phase 2 commit, see `git log main..oc-cleanse`) |
+| 3. Execute | in progress | |
 | 4. Upstream catch-up | not started | |
 | Finish (docs, version, build notes, report, suite, build) | not started | |
 

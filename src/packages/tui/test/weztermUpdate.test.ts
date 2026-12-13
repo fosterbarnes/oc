@@ -55,7 +55,10 @@ process.env.ProgramFiles = ${JSON.stringify(path.join(dir, "Program Files"))}
 const app = "/Applications/WezTerm.app/Contents/MacOS/wezterm"
 const cli = process.platform === "darwin" && existsSync(app) ? app : process.env.OC_TEST_WEZTERM_CLI
 if (!cli) throw new Error("missing fixture CLI")
-const printed = spawnSync(cli, ["--version"], { encoding: "utf8" })
+// A .cmd fixture cannot be spawned directly on Windows (Node and Bun refuse batch files without a shell).
+const printed = process.platform === "win32"
+  ? spawnSync("cmd.exe", ["/d", "/s", "/c", cli, "--version"], { encoding: "utf8" })
+  : spawnSync(cli, ["--version"], { encoding: "utf8" })
 if (printed.status !== 0) throw new Error(printed.stderr)
 const match = printed.stdout.match(/(\\d{8})-\\d{6}-([0-9a-f]{8})/)
 if (!match) throw new Error("unreadable fixture version: " + printed.stdout)
