@@ -148,6 +148,14 @@ describe("resident launch policy", () => {
     ).toBe("refuse-other-build")
   })
 
+  test("replaces a healthy server that opened another session database", () => {
+    const live = { ...idle, healthy: true, hasState: true, matches: true, alive: true }
+    expect(Resident.residentLaunchAction({ ...live, otherDatabase: true })).toBe("replace-other-database")
+    expect(Resident.residentLaunchAction({ ...live, otherDatabase: true, otherBuild: true })).toBe(
+      "refuse-other-build",
+    )
+  })
+
   test("waits only while a restart mark is fresh", () => {
     const restarting = { restartingFresh: true }
     expect(

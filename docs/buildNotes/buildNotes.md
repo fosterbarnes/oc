@@ -131,6 +131,25 @@ Budget (AGENTS.md "Build notes"): at most 80 lines and 12 KB. Current invariants
 
 ---
 
+## 2026-12-09 (~16:32) - v0.2.423 hideActs - Launcher replaces a resident server on another session database - Claude Opus 5.5, low reasoning; Build
+
+### Agent
+- Meta: Claude Opus 5.5; low; Build; completed
+- Version: 0.2.423 hideActs
+- ERROR: wrong session list on `oc` launch. Cause: HKCU Run sign-in launcher `~\.local\state\opencode\startup\oc-opencode-46cabf423e5654c2-*.ps1` (written Oct 12, v0.2.162, before v0.2.307 moved oc to `oc.db`) sets `OPENCODE_DB=...\opencode.db`; the sign-in resident opened stock `opencode.db` and every launcher reused it. Revive restarts the resident without that env, so it showed `oc.db` until the next sign-in.
+- Added `database` to `oc-server.json`: `serve.ts` records `Database.path()`; `markResidentRestart` preserves it.
+- Added `resident.ts` launch action `replace-other-database` (after `refuse-other-build`): recorded database differs from launcher's `Database.path()` (case-insensitive on Windows) -> `stopOtherDatabaseServer` (`stopServer` `ifIdle`, `killTuis: false`), then spawn with the launcher's env. Busy server -> `CliError`, nothing stopped. Missing `database` (servers before v0.2.423, adopted servers) -> reuse as before.
+- `sameDatabase` imports `@opencode-ai/core/database/database` dynamically, only when a record has `database`.
+- Risk: `Startup.plan` still copies the enabling process's `OPENCODE_DB` into the immutable launcher by design; a stale launcher now costs one idle restart per sign-in until re-registered (toggle `serverStartAtLogin` off/on).
+- Wiki `Install.md` (Running next to stock OpenCode): one sentence on the restart.
+- Verification: `bun test test/config/oc.test.ts` 31 pass (new policy test); `bun run typecheck` exit 0. Isolated probe (temp XDG dirs, port 4196, source run): `oc server start` with `OPENCODE_DB=opencode.db` recorded opencode.db; plain `oc server start` stopped it (old pid gone) and spawned a new server recording `oc-local.db`; third launch reused it. Busy-refusal path not run live.
+
+### User
+Fix
+- `oc` no longer shows another database's sessions when the background server was started with a different `OPENCODE_DB`, such as by a sign-in startup entry from an older oc; it restarts the idle server on your own database, or tells you when that server is busy.
+
+---
+
 ## 2026-12-09 (~16:21) - v0.2.422 walgreensMeatballs - Global Claude skills: direct children only - Claude Opus 5.5, default reasoning; Build
 
 ### Agent

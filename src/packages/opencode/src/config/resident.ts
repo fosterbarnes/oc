@@ -53,6 +53,7 @@ export async function writeResidentState(input: {
   executable?: string
   created?: string
   restarting?: string
+  database?: string
   directory?: string
 }) {
   const file = serverStatePath(input.directory ?? serverStateDirectory())
@@ -71,6 +72,7 @@ export async function writeResidentState(input: {
     executable: input.executable ?? identity?.executable,
     created: input.created ?? identity?.created,
     restarting: input.restarting,
+    database: input.database,
     started: new Date().toISOString(),
   }
   await fs.writeFile(temporary, `${JSON.stringify(body, null, 2)}\n`, "utf8")
@@ -147,6 +149,8 @@ type ResidentState = {
   executable?: string
   created?: string
   restarting?: string
+  // The session database the server opened (`Database.path()`); unset on servers older than v0.2.423.
+  database?: string
 }
 
 export type ResidentObservation = {
@@ -156,10 +160,12 @@ export type ResidentObservation = {
   alive: boolean
   restartingFresh: boolean
   otherBuild?: boolean
+  otherDatabase?: boolean
 }
 
 export type ResidentLaunchAction =
   | "reuse"
+  | "replace-other-database"
   | "wait"
   | "wait-unowned"
   | "spawn"
@@ -182,6 +188,10 @@ export function residentLaunchAction(observation: ResidentObservation): Resident
   // Dev and stable installs share the state file and port; never attach one to the other's server.
   if (observation.healthy && observation.matches && observation.alive && observation.otherBuild)
     return "refuse-other-build"
+  // A server started with another OPENCODE_DB (an old sign-in launcher, a stray env var) would show
+  // this launcher a different session list.
+  if (observation.healthy && observation.matches && observation.alive && observation.otherDatabase)
+    return "replace-other-database"
   if (observation.healthy && observation.matches && observation.alive) return "reuse"
   if (observation.healthy && observation.hasState && (!observation.matches || !observation.alive))
     return "refuse-foreign"
@@ -210,6 +220,17 @@ function residentRefusal(
   }
   return new CliError({
     message: `Resident port ${hostname}:${port} is occupied by a server not owned by this launcher (pid ${state.pid ?? "unknown"} ${alive ? "alive" : "dead"}, state ${matches ? "matches" : "mismatched"}). Health is true but PID is not a live owner. Remove ${serverStatePath()} or free the port.`,
+  })
+}
+
+// Stops the server only when it is idle, so a session running on the other database is never cut off.
+// The launcher then starts a server with its own environment, and so its own database.
+async function stopOtherDatabaseServer(database: string | undefined) {
+  await stopServer(undefined, { ifIdle: true, killTuis: false }).catch((error: unknown) => {
+    if (!(error instanceof ServerBusyError)) throw error
+    throw new CliError({
+      message: `The background server is using another session database (${database}) and is busy: ${error.message}. Finish that work, then start oc again.`,
+    })
   })
 }
 
@@ -263,8 +284,16 @@ async function observeResident(url: string, secret: string, hostname: string, po
     alive,
     restartingFresh: residentRestartFresh(state?.restarting),
     otherBuild: !!state?.executable && !TuiLedger.sameExecutable(state.executable, executablePath()),
+    otherDatabase: !!state?.database && !(await sameDatabase(state.database)),
   })
   return { state, healthy, matches, alive, action }
+}
+
+// Loaded only for a recorded database: the module pulls in SQLite, and most launches reuse quietly.
+async function sameDatabase(recorded: string) {
+  const { Database } = await import("@opencode-ai/core/database/database")
+  const key = (file: string) => (process.platform === "win32" ? path.resolve(file).toLowerCase() : path.resolve(file))
+  return key(recorded) === key(Database.path())
 }
 
 // IPv6 hosts need brackets in a URL; `http://::1:4096` does not parse.
@@ -287,6 +316,11 @@ async function startServerUnlocked(replacement = false) {
     const observed = await observeResident(url, secret, hostname, port)
     if (observed.action === "reuse") return { url, secret }
     if (observed.action === "refuse-other-build") throw otherBuildRefusal(observed.state?.executable)
+    if (observed.action === "replace-other-database") {
+      await stopOtherDatabaseServer(observed.state?.database)
+      ready = true
+      break
+    }
     if (observed.action === "refuse-foreign") {
       throw residentRefusal(hostname, port, observed.state, observed.alive, observed.matches)
     }
@@ -313,13 +347,14 @@ async function startServerUnlocked(replacement = false) {
     const observed = await observeResident(url, secret, hostname, port)
     if (observed.action === "reuse") return { url, secret }
     if (observed.action === "refuse-other-build") throw otherBuildRefusal(observed.state?.executable)
+    if (observed.action === "replace-other-database") await stopOtherDatabaseServer(observed.state?.database)
     if (observed.action === "wait") throw new Error(`Resident OpenCode server is still starting or restarting: ${url}`)
-    if (observed.healthy) {
+    if (observed.healthy && observed.action !== "replace-other-database") {
       const adopted = await adoptResidentServer(hostname, port)
       if (adopted.ok) return { url, secret }
       throw residentRefusal(hostname, port, observed.state, observed.alive, observed.matches, adopted)
     }
-    if (observed.state && observed.matches && observed.alive)
+    if (observed.state && observed.matches && observed.alive && !observed.healthy)
       throw new Error(`Resident OpenCode server alive but not responding (pid ${observed.state.pid}): ${url}`)
     if (observed.state && !observed.alive) await clearServerState()
   }

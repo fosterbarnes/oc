@@ -49,7 +49,7 @@ export async function clearResidentStateForRestart(directory = Global.Path.state
 export async function markResidentRestart(input: { hostname: string; port: number; directory?: string; pid?: number }) {
   const directory = input.directory ?? Global.Path.state
   const pid = input.pid ?? process.pid
-  let existing: { pid?: number; executable?: string; created?: string } = {}
+  let existing: { pid?: number; executable?: string; created?: string; database?: string } = {}
   try {
     existing = JSON.parse(await fs.readFile(residentStatePath(directory), "utf8"))
   } catch {}
@@ -60,6 +60,7 @@ export async function markResidentRestart(input: { hostname: string; port: numbe
     port: input.port,
     executable: existing.executable,
     created: existing.created,
+    database: existing.database,
     restarting: new Date().toISOString(),
     directory,
   })
@@ -111,12 +112,14 @@ export const ServeCommand = effectCmd({
     })
     console.log(`opencode server listening on http://${server.hostname}:${server.port}`)
     if (resident) {
+      const { Database } = yield* Effect.promise(() => import("@opencode-ai/core/database/database"))
       yield* Effect.promise(() =>
         writeResidentState({
           pid: process.pid,
           hostname: server.hostname,
           port: server.port,
           executable: Global.resolveExecutablePath(),
+          database: Database.path(),
         }),
       )
       const { SyncPeer } = yield* Effect.promise(() => import("../../server/syncPeer"))
