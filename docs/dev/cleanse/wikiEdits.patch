@@ -1,0 +1,120 @@
+diff --git a/Agents-and-Skills.md b/Agents-and-Skills.md
+index 498977f..f9711ca 100644
+--- a/Agents-and-Skills.md
++++ b/Agents-and-Skills.md
+@@ -10,7 +10,9 @@ How oc extends OpenCode's slash commands, skills, agents, and agent tools.
+   the built-in.
+ - **Handoff prompt (`/prompt`):** the agent writes a prompt you can paste into a new session to
+   carry on this session's work: goal, files, decisions, what is done, remaining steps, and how to
+-  check the result. `/prompt <focus>` limits it to part of the session. The turn cannot edit files.
++  check the result. `/prompt <focus>` limits it to part of the session. The turn cannot edit files;
++  `/prompt` (like `/init`) applies to its own turn only, so your next plain message runs with no
++  command active.
+   When it finishes, oc copies the prompt (only the text inside its code block) to the clipboard and
+   shows "Prompt copied to clipboard". The copy happens when the run ends while the tab shows that
+   session, even with the terminal in the background, or the first time you open the session after.
+@@ -51,8 +53,9 @@ How oc extends OpenCode's slash commands, skills, agents, and agent tools.
+   (see [Sessions](Sessions#queued-prompts)); shell drafts and TUI-only commands such as `/btw`
+   cannot.
+ - **The last command stays active:** after a command, your plain messages keep running under its
+-  rules and role until you send another command, and the prompt bar shows it (`/spit` beside the
+-  agent). The model sees one line saying which command is active and that a plain message is not a
++  rules and role until you send another command, and the prompt bar shows it (`/plan` beside the
++  agent). Built-in `/init` and `/prompt` are the exception: they never stay active. A background
++  task or shell job that finishes later wakes the chat under the command active at that moment. The model sees one line saying which command is active and that a plain message is not a
+   new run of it. While a command is active the model can ask to switch with the `mode_switch` tool:
+   oc shows a form, and nothing switches unless you pick **Switch**. It can only propose commands
+   with `suggest: true` in their frontmatter, or none. A command that denies unlisted tools
+diff --git a/Claude-Agent.md b/Claude-Agent.md
+index 8576c03..04d6baa 100644
+--- a/Claude-Agent.md
++++ b/Claude-Agent.md
+@@ -31,7 +31,10 @@ itself. To use a different `claude` than the one on `PATH`, set `OPENCODE_CLAUDE
+   again.
+ - oc's history is the record. After you switch away from Claude and back, Claude gets what it missed. After an
+   edit, undo or fork, Claude continues from a copy of its conversation up to the last point both agree on.
+-- Claude Code retries failed requests itself, so oc does not retry them. A plan limit shows once.
++- Claude Code retries failed requests itself, so oc does not retry them. A plan limit shows once,
++  with the time it resets.
++- Models are named like other providers ("Claude Opus 5.5"). A model Claude Code renames keeps
++  working under its old ID, hidden from the picker.
+ - Cost shows $0 on a subscription or a custom base URL. API keys and cloud accounts show that provider's prices.
+ - Temperature and similar sampling settings do not apply.
+ 
+diff --git a/Claude-Code.md b/Claude-Code.md
+index a41a963..76b00d8 100644
+--- a/Claude-Code.md
++++ b/Claude-Code.md
+@@ -32,7 +32,8 @@ replies into the session, and the context % updates while a turn is still runnin
+   `Monitor` and `TaskStop` follow Bash: an agent or command that denies `bash` turns them off.
+ - **Todos:** with todos on, Claude's task list fills oc's todo list at the end of each turn.
+ - **Start fresh:** a new Claude conversation in an existing chat gets your last exchange, so it
+-  isn't starting blind.
++  isn't starting blind. Switching a chat to Claude from another model starts it right away with a
++  short notice; oc asks first only when a Claude conversation it had for the chat was lost.
+ - **Update:** `ctrl+o` has an **Update Claude Code** entry under **Updates**,
+   alongside **Update all**, the other harness updaters, and **Update PowerShell**
+   (Windows: updates the PowerShell 7 MSI install after a UAC prompt; open PowerShell windows
+@@ -334,7 +335,6 @@ Set these under `provider.claude-code.options` in `opencode.jsonc`.
+ | `turnStats` | Boolean | `false` | Adds cost, duration, and token summary beneath finished Claude replies. |
+ | `webSearch` | `claude`, `disabled`, or an oc tool name | `claude` | Uses Claude's own search, disables it, or routes it through the selected oc search tool. |
+ | `hotReloadMcp` | Boolean | `true` | Reopens the retained Claude process between turns when oc MCP configuration changes. |
+-| `multiStepContinuation` | Boolean | `true` | Adds a prompt hint encouraging Claude to continue multi-step work within one turn. |
+ | `autoContinueIncompleteTurns` | Boolean or `smart` | `smart` | Continues incomplete Claude results within the same oc turn when enabled. |
+ | `logging.file` | Boolean | `false` | Enables the Claude provider's file log. |
+ | `logging.dir` | Directory path | `~/.local/share/opencode-claude-code/` | Sets the provider's file-log directory when file logging is enabled. |
+diff --git a/FAQ.md b/FAQ.md
+index fa94b0d..c074d02 100644
+--- a/FAQ.md
++++ b/FAQ.md
+@@ -5,7 +5,7 @@ people who already pay for a Claude plan.
+ 
+ ## Does this replace OpenCode?
+ 
+-No. oc is a fork of OpenCode 1.19.3 with extra features. Stock OpenCode is still the stable,
++No. oc is a fork of OpenCode 1.19.6 with extra features. Stock OpenCode is still the stable,
+ general option.
+ 
+ ## Is using my Claude subscription this way allowed?
+diff --git a/Install.md b/Install.md
+index 269f34f..4a5879b 100644
+--- a/Install.md
++++ b/Install.md
+@@ -97,7 +97,9 @@ and `%USERPROFILE%\.config\opencode`. Logins and config are shared, so a provide
+ one works in the other. Sessions are not: oc keeps them in `oc.db` and stock OpenCode in
+ `opencode.db`, both in the data folder, so neither can change the other's database. Leave
+ `OPENCODE_DB` unset; it overrides the file name for both. `oc debug paths db` prints the file oc
+-uses. If both resident servers run at the same time, use different server ports.
++uses. If the background server was started with another `OPENCODE_DB` (for example by a sign-in
++startup entry created by an older oc), `oc` restarts it on your database when it is idle, and
++tells you when it is busy. If both resident servers run at the same time, use different server ports.
+ 
+ ## Dev and stable on one PC
+ 
+diff --git a/Keybinds.md b/Keybinds.md
+index 1d285b3..f3929ae 100644
+--- a/Keybinds.md
++++ b/Keybinds.md
+@@ -11,7 +11,7 @@ leader key: press it, then the next key.
+   ([Launching](Launching#background-server)).
+ - **The session list shows every project,** not just the folder you're in. Picking a session opens
+   it in its own folder.
+-- **oc sessions are named `<folder> - <task>`** after your first prompt, using `/rename`'s model.
++- **oc sessions are named `<folder> - <task>`** after your first prompt, using `agent.rename.model` if you set one, else your provider's small model.
+ - **Sending a prompt marks the session in progress.** Agents can't mark it complete or failed
+   unless you allow it ([Sessions](Sessions#session-list-and-marks)).
+ 
+diff --git a/Sessions.md b/Sessions.md
+index 096371d..e00c0f8 100644
+--- a/Sessions.md
++++ b/Sessions.md
+@@ -28,7 +28,8 @@ show it; their parent does when its own work finishes.
+ ## Names
+ 
+ Sessions opened with `oc <folder>`, the `ctrl+n` picker, or Home in an oc window are named
+-`<folder> - <task>` after your first prompt, using `/rename`'s model. Names you set yourself are
++`<folder> - <task>` after your first prompt, using `agent.rename.model` if you set one, else your
++provider's small model, then the session's own model. Names you set yourself are
+ kept. `/rename` tries again at any time. Agents can rename a session with the `session_rename`
+ tool; that counts as a name you set (see [Agents and Skills](Agents-and-Skills#tools)). While a
+ folder starts up, the `ctrl+n` picker shows `Creating session in <folder>` and ignores input.

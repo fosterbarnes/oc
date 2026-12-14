@@ -7,7 +7,17 @@ oc grew about 120 features over 420 versions, many without the owner's review. A
 ## State
 
 - Branch `oc-cleanse` (5 commits, not merged into `main`, not pushed) holds the first cleanup pass: bug fixes in the command and Claude Code paths, prompt text written for one person's setup removed, dead code removed, upstream OpenCode 1.19.6 ported, the Claude Agent provider re-synced. Details: `docs/dev/cleanse/report.md`.
-- The wiki is marked out of date; the wiki clone has a matching local `oc-cleanse` branch with page edits.
+- The wiki is marked out of date. The wiki page edits that go with this branch are saved as `docs/dev/cleanse/wikiEdits.patch` (apply it in the wiki clone with `git apply` if the branch is merged; the wiki is due for a rewrite anyway).
+
+## Branches
+
+| Repo | Branch | What it is |
+| --- | --- | --- |
+| oc | `main` | The last state the owner pushed (v0.2.422). |
+| oc | `oc-cleanse` | `main` plus the cleanup pass (this file, `docs/dev/cleanse/`). The only work branch. |
+| oc.wiki | `master` | Published wiki plus one unpushed commit: the "out of date" banner. |
+
+There is no `upstream` remote in this repo. Upstream OpenCode is read from the separate clone in `UPSTREAM/opencode` (gitignored).
 
 ## Do not treat these as authority
 
