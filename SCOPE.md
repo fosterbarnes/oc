@@ -41,6 +41,11 @@ loop; the OpenCode 2 execution engine itself is not brought back.
 | `/goal` autonomous goal command | v0.2.174 | Upstream dropped it. |
 | Desktop app updates on macOS (Claude, ChatGPT Desktop) | v0.2.332 | macOS apps update themselves. The palette hides these entries on macOS. PowerShell (v0.2.338), WezTerm nightly, and CLI updates (Claude Code, Codex) work on both. |
 | Everything Search on macOS | v0.2.332 | Windows-only tool. The sidebar root search returns nothing on macOS. |
+| Upstream v1 removal of unused exports (`da6dbebd6d`) | v0.2.424 | Cleanup only; it conflicts in 8 files oc changed, and oc runs its own dead-code passes. |
+| Upstream v1 CI, release-signing, nix and desktop commits (v1.19.4-v1.19.6, including the desktop "OpenCode 2 upgrade" offer `6a5339d066`) | v0.2.424 | oc has no CI, nix package, or desktop app. |
+| Upstream terminal-title control-character fix (`65f646f8d7`) | v0.2.424 | Not needed: oc's OpenTUI 0.5.14 sets a title containing a newline without throwing (checked 2026-12-13). |
+| Claude Agent provider web search relay (OpenCode 2 `8bae58e7b9`) | v0.2.424 | Needs OpenCode 2's plugin `WebSearch` type; oc's web search providers are separate. |
+| OpenCode 2 GUI plugin SDK and rune contract, Go/Console/Zen/push/mobile services, machines and remote environments, Rust TUI and Mini | v0.2.424 | Desktop, hosted-service, or OpenCode 2 runtime pieces with no place in a terminal fork on the v1 loop. |
 
 ## Planned for later
 
@@ -72,6 +77,10 @@ loop; the OpenCode 2 execution engine itself is not brought back.
 | Usage and permission views (compaction/title usage in totals, per-turn tokens and throughput, edit saved permissions, portable shell permission scanner) | v0.2.271 | Needs oc-side design for the sidebar and permission store. |
 | Periodic update check with idle apply, auth export/import, Poe OAuth, background service env config | v0.2.271 | oc's update and auth flows come first; installs stay user-driven. |
 | TUI look and config (OpenCode 2 theme format, new dialog designs, question form refinements, per-session terminal env, hot-reload local TUI plugins, webfetch markdown renderer) | v0.2.271 | Must fit oc's theme rules and existing dialogs. |
+| Bun 1.4.4 (upstream v1 `baec69bae8`) and musl cross builds on it (`c0c7bae726`) | v0.2.424 | oc pins Bun 1.4.2 after the 1.4.0 Windows TUI segfault; a Bun upgrade needs a live Windows TUI check first. musl builds wait on Linux support. |
+| `gitlab-ai-provider` 6.23.1 (upstream v1 `43b2cb2f9f`) | v0.2.424 | Standalone dependency bump with lockfile churn and no reported oc issue; take it with the next dependency pass. |
+| OpenCode 2 TUI and session ideas that fit the v1 loop (cleanse review 2026-12-13): find in session (`9d4c5a57a8`), shell commands that move to the background when their timeout expires (`966168800c`, `b80a3891a4`), collapsible compaction summaries (`bb4acaefa9`), clickable session IDs (`7b830a4365`), prompt history and redo drafts (`89e66ae70e`, `a4af1a027f`), pasted-text placeholder fixes (`3cfe63a182`, `28f74f8591`, `b9e594be04`), keep scroll on send (`bea50be4b6`), questions keep dialog focus (`1e322a3a01`), clear an armed interrupt when its run ends (`d3008ffe50`), percentage `compaction.buffer` (`6700dd87b5`), agent `name` frontmatter (`c1d2d2eb62`), hide prompt shortcut hints (`bd37a06be2`), `fs.watch` failure tolerance (`c93aaae371`), keypad Home/End, ctrl+z in dialogs, clipboard paste error, `-p` for `--prompt`, `/login` and `/auth` aliases | v0.2.424 | Each is a self-contained TUI or session-loop change that ports onto v1; ranked in `docs/dev/cleanse/report.md`. Ported one at a time with its own check. |
+| OpenCode 2 artifacts and blob store, automations, MCP skills and events, new providers (Kong, Portkey, LiteLLM SSO, Copilot Auto) and sign-in identities, full-text session search and cross-session tools, session archiving, two-level subagents, managed Windows config | v0.2.424 | Built on OpenCode 2 services or storage; each needs an oc design on the v1 loop first. |
 
 ## Retired oc features
 

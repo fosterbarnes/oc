@@ -19,6 +19,7 @@ const CatalogModel = Schema.Struct({
   efforts: Schema.Array(Schema.String),
   contextWindow: Schema.optionalKey(Schema.Number),
   resolvedModel: Schema.optionalKey(Schema.String),
+  hidden: Schema.optionalKey(Schema.Boolean),
 })
 type CatalogModel = typeof CatalogModel.Type
 const Catalog = Schema.Struct({
@@ -76,22 +77,51 @@ export function info(saved: Catalog, catalog: Record<string, Provider.Info>): Pr
   }
 }
 
+// Claude Code lists Fable under whatever name the chat was started with, and each account caches its own list, while a
+// chat or the config may hold any ID that was ever listed. So no ID is dropped, and a model already offered under one
+// ID keeps it when Claude Code lists it under another (upstream 908ea3f0e0).
 // Context windows only come from the full check, so a chat's startup report keeps the saved ones.
 function fromClaude(models: readonly ClaudeProbe.Model[], saved: readonly CatalogModel[]): CatalogModel[] {
-  const known = new Map(saved.map((model) => [model.id, model.contextWindow]))
   // "default" follows Claude Code's own default, which can change under a running oc session
-  return models
-    .filter((model) => model.value !== "default")
-    .map((model) => {
-      const contextWindow = model.contextWindow ?? known.get(model.value)
-      return {
-        id: model.value,
-        name: model.displayName,
-        efforts: model.supportedEffortLevels ?? [],
-        ...(contextWindow !== undefined ? { contextWindow } : {}),
-        ...(model.resolvedModel !== undefined ? { resolvedModel: model.resolvedModel } : {}),
-      }
-    })
+  const listed = models.filter((model) => model.value !== "default")
+  const result = new Map<string, CatalogModel>()
+  for (const model of listed) {
+    const own = saved.find((item) => item.id === model.value)
+    const offered =
+      own && !own.hidden
+        ? undefined
+        : saved.find(
+            (item) =>
+              !item.hidden &&
+              item.resolvedModel !== undefined &&
+              item.resolvedModel === model.resolvedModel &&
+              // An alias that is still listed has moved to another version, and this row is the old one
+              !listed.some((other) => other.value === item.id),
+          )
+    const contextWindow = model.contextWindow ?? (offered ?? own)?.contextWindow
+    const entry: CatalogModel = {
+      id: model.value,
+      name: model.displayName,
+      efforts: model.supportedEffortLevels ?? [],
+      ...(contextWindow !== undefined ? { contextWindow } : {}),
+      ...(model.resolvedModel !== undefined ? { resolvedModel: model.resolvedModel } : {}),
+    }
+    if (offered) result.set(offered.id, { ...entry, id: offered.id })
+    result.set(entry.id, offered ? { ...entry, hidden: true } : entry)
+  }
+  for (const model of saved) {
+    if (!result.has(model.id)) result.set(model.id, { ...model, hidden: true })
+  }
+  return [...result.values()]
+}
+
+// Claude Code names a model by its `/model` picker label ("Opus 5.5", "Sonnet 4.6 (1M context)"). Every other provider
+// says "Claude Opus 5.5", so a label that starts with a family gets the brand; any other label (a raw Bedrock, Vertex or
+// Foundry ID, or a name the user set) stays as Claude Code gave it (upstream 7c1b4bb3e4).
+const FAMILY_LABEL = /^(Opus|Sonnet|Haiku|Fable|Mythos)\b/
+
+function modelName(label: string) {
+  return FAMILY_LABEL.test(label) ? `Claude ${label}` : label
 }
 
 // A subscription covers usage, and a custom base URL or an enterprise gateway can bill anything, so they show no cost.
@@ -111,7 +141,7 @@ function toModel(model: CatalogModel, prices: Record<string, Provider.Model> | u
     id: ModelV2.ID.make(model.id),
     providerID: ProviderV2.ID.make(CLAUDE_AGENT_PROVIDER_ID),
     api: { id: model.id, url: "", npm: NPM },
-    name: model.name,
+    name: modelName(model.name),
     // oc picks the title model by family (Provider.getSmallModel).
     ...(model.id.includes("haiku") ? { family: "claude-haiku" } : {}),
     capabilities: {
@@ -126,7 +156,8 @@ function toModel(model: CatalogModel, prices: Record<string, Provider.Model> | u
     cost: priced?.cost ?? { input: 0, output: 0, cache: { read: 0, write: 0 } },
     // The SDK reports context windows before a prompt, but not output limits. 0 means unknown in oc.
     limit: { context: model.contextWindow ?? DEFAULT_CONTEXT, output: 0 },
-    status: "active",
+    // oc keeps a deprecated model out of its pickers and still runs chats on it
+    status: model.hidden ? "deprecated" : "active",
     options: {},
     headers: {},
     release_date: "",
