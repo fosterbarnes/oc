@@ -131,6 +131,45 @@ Budget (AGENTS.md "Build notes"): at most 80 lines and 12 KB. Current invariants
 
 ---
 
+## 2026-12-13 (~22:15) - v0.2.424 speedrunnersUnderconsumer - Cleanse: prompt path audit, turn-rule fixes, upstream v1.19.6 - Claude Opus 5.5, low reasoning; Agent
+
+### Agent
+- Meta: Claude Opus 5.5; low; Agent (autonomous /goal run, branch `oc-cleanse`); completed, live unverified (Claude Code, Claude Agent, OpenAI paths checked on fake models only)
+- Version: 0.2.424 speedrunnersUnderconsumer
+- Full record: `docs/dev/cleanse/` (`report.md`, `audit.md` A1-A34, `triage.md` all 122 FORK rows, `verification.md` V1-V31, `captures/`, `proposedConfig.md`).
+- Fixed `session/prompt.ts` + `command/index.ts`: built-in `/init` and `/prompt` carry `oneShot`; their turn sets `ocActive: null` and a "this turn only" header, so `/prompt`'s `edit: deny` no longer sticks to later typed messages.
+- Fixed `tool/task.ts` `notifySession` and `tool/shell.ts`: notices carry no `turnPermission`; `continuedTurnRules` gives them the rules at the latest user message. Old behavior brought back a command the user had left.
+- Fixed `session/tools.ts`: `turnPermission` comes from `SessionTools.resolve` input `commandPermission` (prompt.ts passes `lastUser.permission`, already continued); subagents in notice-started turns no longer lose command rules.
+- Fixed `provider/claude-code/sessionSync.ts`: no recorded loss and no earlier Claude reply (`CLAUDE_CODE_HISTORY_OPTION`, set in `llm/request.ts` from `prompt.ts` `claudeCodeHistory`) starts Claude with a notice instead of the "Claude session lost" question.
+- Fixed `agent/agent.ts` rename agent unpinned (was `opencode/muse-spark-1.3-contributor-free`); `session/titleGen.ts` fallback is the session model (was hardcoded free Zen + `openai/gpt-6-luna`). Without Zen, auto names never ran.
+- Removed from Claude Code append (`prompts.ts`): `MULTI_STEP_TASK_HINT` ("press continue", false) with option `multiStepContinuation` (SCOPE retired row), and the `~/.claude/skills` "desktop app" line. `mode_switch` hint and `modeSwitch.txt` no longer name `imp`/mockup.
+- Changed `tool/registry.ts`: `session_tail` only for Claude Code providers.
+- Removed dead code: `prepareSessionDirectoryMove`, `SKIPPED_VERSION` read, `asRecord`, `WarmupAccountType`, `WarmupStateType`, `UpdateProgress`; personal names in comments and `title.txt` examples.
+- Ported upstream v1 through `c618499abc` (v1.19.6): `bbad8f350f` rpc errors answered, `ec80b0cc0e` image cap (`boundImages`), `b782d9d7f6` PTY auth by routed path, `b01498d3ff` unused files. Package versions 1.19.6, `baselineSha` updated. Record-sync merge (`git merge -s ours`) NOT made: run forbade merges; owner step.
+- Re-synced Claude Agent `upstream/` from `173f6c6` to dev `a8d9916a9d`; `storage.ts` gains `remove`/`scan` with `%xx` key encoding; `catalog.ts` keeps renamed model IDs (hidden, `deprecated`) and brands names "Claude ...". Left out `claude/websearch.ts` (needs V2 plugin type). `convert-claude-stream.ts` `// oc`: limited Failure instead of `AIError`.
+- Kept open: A8 Claude Code appended prompt frozen per conversation. Tried `processSettings` hash + respawn; CLI 2.1.346 keeps the resumed conversation's appended prompt (V12), reverted. Fix idea: changed instructions as a `<system-reminder>` in the next user message.
+- ERROR: httpapi exerciser `effect` mode `GET /agent/sub` fails (230/1); same on pre-cleanse `7e29db2` (temp worktree). Added to testing.md Known failures.
+- ERROR: owner's saved OpenCode Zen key rejected ("Invalid credential"); free models work with `OPENCODE_AUTH_CONTENT={}`.
+- Note: owner config, not oc: `ponytail` plugin appends its ruleset to every system prompt (Claude Code too, via oc instructions); `opencode-planner@latest` rewrites `plan`/`general`/`explore`. See `proposedConfig.md`.
+- MISTAKE: Phase 3 commit first included captures with the owner's profile path; folded a scrub into it before any push. Rule: scrub `docs/dev/cleanse/captures` after every capture run (progress.md lists the replacements).
+- Verification: before/after fake-model probes for every fix (V3-V4, V7, V12-V17, V20-V24); scenario suites 193 pass; `.scripts\test.ps1` unit all 0 fail except tui's 5 known, typecheck exit 0, httpapi 1 known; re-capture V27; `.scripts\build.ps1` OK; native dist build ran a free Zen session (plain + shell tool) and the TUI palette (V29, V30). Not run: live Claude Code, Claude Agent, OpenAI turns; installed revive.
+
+### User
+Commands
+- After `/prompt` or `/init`, your next messages no longer keep that command's rules, so editing works again.
+- A background task or shell job that finishes later now continues under the command you are on, not the one you left.
+Claude Code
+- Switching a chat to Claude from another model starts right away instead of asking about a "lost" conversation that never existed.
+- Claude no longer gets told to press continue or to avoid your own Claude Code skills.
+- The `multiStepContinuation` option is gone; old configs still load.
+Naming
+- Chats are named with your provider's small model (or `agent.rename.model`) instead of free OpenCode Zen models you may not have.
+Upstream
+- oc is caught up with OpenCode 1.19.6: failed background requests no longer hang, very large image histories are trimmed, and terminal connect checks are stricter.
+- Claude Agent models read "Claude Opus 5.5" and keep working when Claude Code renames them.
+
+---
+
 ## 2026-12-09 (~16:32) - v0.2.423 hideActs - Launcher replaces a resident server on another session database - Claude Opus 5.5, low reasoning; Build
 
 ### Agent

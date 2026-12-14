@@ -107,7 +107,7 @@ Things that work differently from stock OpenCode:
   launch opens where you left off. Stop it with `oc --kill-server` (this also closes this instance's oc windows) or from `ctrl+o`.
 - **The session list shows every project,** not just the folder you're in. Picking a session opens
   it in its own folder.
-- **oc sessions are named `<folder> - <task>`** after your first prompt, using `/rename`'s model.
+- **oc sessions are named `<folder> - <task>`** after your first prompt, using `agent.rename.model` if you set one, else your provider's small model.
 - **Sending a prompt marks the session in progress.** Agents can't mark it complete or failed
   unless you allow it ([how](https://github.com/fosterbarnes/oc/wiki/Sessions#session-list-and-marks)).
 - **Claude Code's global skills (`~/.claude/skills`) don't load by default.** Turn them on with

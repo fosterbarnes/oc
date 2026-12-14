@@ -7,14 +7,14 @@ Branch `oc-cleanse`, created from `main` at `0a56681` with the earlier session's
 | 1. Audit what reaches the model and drives a turn | done | 7e29db2 |
 | 2. Triage every feature | done | 760e560 |
 | 3. Execute | done | 71184aa |
-| 4. Upstream catch-up | done | (Phase 4 commit, see `git log main..oc-cleanse`) |
-| Finish (docs, version, build notes, report, suite, build) | in progress | |
+| 4. Upstream catch-up | done | 6858de8 |
+| Finish (docs, version, build notes, report, suite, build) | done | (Finish commit, see `git log main..oc-cleanse`) |
 
-Phase 1 output: `audit.md` (A1-A34, turn flows, personal names), `captures/`, `proposedConfig.md`, `verification.md`.
+Output: `report.md` (start here), `audit.md` (A1-A34, turn flows, personal names), `triage.md`, `captures/` (before, `.phase3`, `.after`), `proposedConfig.md`, `verification.md` (V1-V32). No rule-file changes were needed, so there is no `proposedRules.md`.
+
+Open items for the owner are in `report.md` "Decisions for you to review" and "Not verified". Wiki edits are uncommitted in `..\oc.wiki` (Agents-and-Skills, Claude-Agent, Claude-Code, FAQ, Keybinds, Sessions).
 
 ## Notes for a resumed session
 
-- Read `C:\Users\Foster\Documents\GitHub\plans\oc\cleansePrompt.md` in full, then this file.
-- Probes (gitignored) in `src/packages/opencode/test/tmp/verify/`: `capture.test.ts` (re-run at the end with `CAPTURE_TAG=after`), `turnRules.test.ts` (A16/A17), `flows.test.ts` (A34 and flows), `askUserQuestion.test.ts`. Delete the folder at the end.
-- After any capture run, scrub the owner's profile path: replace `C:\Users\Foster` (any slash form) with `C:\Users\<user>`, `oc-cli-<6 chars>` with `oc-cli-XXXXXX`, and `C--Users-Foster-` with `C--Users-user-` in `docs/dev/cleanse/captures/*`.
-- Phase 3 fix list from Phase 1: A1, A2, A3, A8, A9, A10, A11, A12, A13, A14, A16, A17, A34 (see `audit.md`).
+- Read `C:\Users\Foster\Documents\GitHub\plans\oc\cleansePrompt.md` in full, then this file. All phases are done; nothing is left to run.
+- The probes in `src/packages/opencode/test/tmp/verify/` were deleted at the end. If you recreate any, delete them before running the full suite: the opencode unit suite runs `test/tmp` too.
