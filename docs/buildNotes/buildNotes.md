@@ -131,6 +131,21 @@ Budget (AGENTS.md "Build notes"): at most 80 lines and 12 KB. Current invariants
 
 ---
 
+## 2026-12-14 (~21:09) - v0.2.425 passesPee - Preserve approved commits in agentPush - GPT-6.3 Astra, default reasoning; Implementation
+
+### Agent
+- Meta: GPT-6.3 Astra; default reasoning; Implementation; completed
+- Version: v0.2.425 passesPee
+- Bound `.scripts/agentPush.ps1 -ApprovedRange` to both ends of the reviewed Git history. Preserved app-path checks and the full pipeline when retrying existing commits.
+- Verification: tested approval, mixed history, checkpoint folding, quick-mode blockers and full retries with a stub prePush, including a disposable wiki against a disposable local Git remote.
+
+### User
+Push
+- Approval keeps existing commits intact and expires if the commit list changes.
+- Retry a failed push without creating another commit.
+
+---
+
 ## 2026-12-13 (~22:15) - v0.2.424 speedrunnersUnderconsumer - Cleanse: prompt path audit, turn-rule fixes, upstream v1.19.6 - Claude Opus 5.5, low reasoning; Agent
 
 ### Agent
